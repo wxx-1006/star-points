@@ -555,3 +555,34 @@ test('孩子端账本尚未加载(ad=null)时抽盲盒不崩溃且状态锁定',
   assert.equal(typeof after._blind.pts, 'number', '分值保持数字');
   assert.equal(w.ckBlindIsThisWeek(), true, '抽完后状态锁定，不再重复抽');
 });
+
+test('孩子端无同步令牌抽盲盒：不产生假成功，_blind 不写入', async () => {
+  const w = await loadIndex();
+  w.currentUser = PHONE;
+  w.sessionRole = 'kid';
+  /* 故意不配 sp_gh_token：真实场景里孩子端设备可能没配令牌 */
+  const b = w.ckBucket();
+  const d = new Date();
+  const back = d.getDay() === 0 ? 7 : d.getDay();
+  d.setDate(d.getDate() - back - 6);
+  for (let i = 0; i < 7; i++) {
+    b[w.ckFmtD(d)] = { '6': { c: 1, d: 1, r: 1, t: Date.now() } };
+    d.setDate(d.getDate() + 1);
+  }
+  w.ckSaveBucket(b);
+  w.ad = mkAd();
+  w.ad.ckBlindPool = [{ n: '测试奖励', p: 15 }];
+  w.ckBlindboxOpen();
+  const after = w.ckBucket();
+  assert.equal(after._blind, undefined, '无令牌时不应写入 _blind（不能假成功）');
+  assert.equal(w.ckBlindIsThisWeek(), false, '本周仍可抽（因未真正抽成）');
+});
+
+test('ckSyncPush：无令牌返回 false（供调用方如实反馈）', async () => {
+  const w = await loadIndex();
+  w.currentUser = PHONE;
+  w.sessionRole = 'parent';
+  /* 不配 token */
+  const r = await w.ckSyncPush();
+  assert.equal(r, false, '无令牌时 ckSyncPush 返回 false');
+});

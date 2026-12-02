@@ -304,20 +304,28 @@ function ckBlindboxOpen(){ // 抽盲盒：家长端直接写账本；孩子端�
   var now=Date.now();
   if(sessionRole==='kid'){
     /* 孩子端数据不落账本：把抽取结果写进打卡桶（会同步），家长端进打卡页时自动兑现积分 */
+    if(!getSyncToken()){ /* 无同步令牌：_blind 上不了云，家长端永远拿不到 → 明确阻止，绝不假成功 */
+      toast('本设备未配置同步令牌，抽盲盒结果无法同步给家长','err');
+      ckTokOpen();
+      return;
+    }
     var b=ckBucket();
     b._blind={week:w,name:nm,pts:pts,at:now};
     ckSaveBucket(b);
-    markCkPending();ckSyncPush(); /* 立即上云，不等 4 秒防抖（防抖窗口内关 App 会丢标记） */
-    toast('🎁 抽到「'+nm+'」！积分会在家长端同步后到账','ok');
-  }else{
-    ad.records.push({id:'ckb_'+w,date:today(),timestamp:now,type:'up',itemId:'ck_blindbox',name:nm,category:'打卡',score:pts,note:'上周全勤盲盒（'+nm+'）'});
-    ad.ckBlindWeek=w;
-    ad.ckBlindAt=now;
-    sd(ad);
+    markCkPending();
+    ckShow(); /* 孩子端不写账本无需 render()；且孩子端 ad 可能尚未加载，调 render() 会因 ad.totalPoints 抛错导致界面不刷新 */
+    ckSyncPush().then(function(ok){ /* 立即上云，按真实结果反馈（防抖窗口内关 App 会丢标记） */
+      if(ok)toast('🎁 抽到「'+nm+'」！积分会在家长端同步后到账','ok');
+      else toast('同步失败，抽取结果已暂存本机，稍后自动重试','err');
+    });
+    return;
   }
-  if(sessionRole==='kid')ckShow(); /* 孩子端不写账本无需 render()；且孩子端 ad 可能尚未加载，调 render() 会因 ad.totalPoints 抛错导致界面不刷新 */
-  else{render();ckShow();}
-  toast('🎁 抽到「'+nm+'」！'+(sessionRole==='kid'?'（家长端同步后到账）':''),'ok');
+  ad.records.push({id:'ckb_'+w,date:today(),timestamp:now,type:'up',itemId:'ck_blindbox',name:nm,category:'打卡',score:pts,note:'上周全勤盲盒（'+nm+'）'});
+  ad.ckBlindWeek=w;
+  ad.ckBlindAt=now;
+  sd(ad);
+  render();ckShow();
+  toast('🎁 抽到「'+nm+'」！','ok');
 }
 function ckMotivate(){ // 正向激励徽章：连续打卡天数 + 本周完成天数
   var st=ckStreak(),wk=ckWeekDone();
@@ -388,12 +396,12 @@ function ckQueue(){ // 状态变更防抖上云（4 秒）
   if(ckSyncTimer)clearTimeout(ckSyncTimer);
   ckSyncTimer=setTimeout(ckSyncPush,4000);
 }
-function ckSyncPush(){
+function ckSyncPush(){ // 返回 Promise<boolean>：推成功 true；无 token/未待推/忙中/失败返回 false（供调用方按真实结果反馈）
   if(ckSyncTimer){clearTimeout(ckSyncTimer);ckSyncTimer=null}
-  if(ckSyncBusy||!hasCkPending()||!currentUser||!getSyncToken())return;
+  if(ckSyncBusy||!hasCkPending()||!currentUser||!getSyncToken())return Promise.resolve(false);
   ckSyncBusy=true;ckSyncErr='';
   if(curTab==='checkin')ckShow();
-  syncChannelPush({
+  return syncChannelPush({
     api:GH_CK_API, msg:'ck-sync:'+currentUser, maxRetry:3,
     local:function(){return ckBucket()},
     merge:function(local,remoteAll){
@@ -409,6 +417,7 @@ function ckSyncPush(){
     if(res.ok){ckSyncErr='';clearCkPending();ckCloudCnt=ckDateKeys(res.merged)}
     else{markCkPending();ckSyncErr=res.code?('同步失败（HTTP '+res.code+(res.msg?'：'+res.msg:'')+'）'):'网络异常，稍后自动重试'}
     if(curTab==='checkin')ckShow();
+    return !!res.ok;
   });
 }
 function ckSyncPull(cb){ // 进打卡页拉取：合并云端申请/完成状态后刷新；cb=合并完成后的回调（必打卡结算挂在此处，避免本地缺孩子端申请状态被误扣）
@@ -443,6 +452,7 @@ document.addEventListener('visibilitychange',function(){ // 切回页面/切换�
 var CK_CHEERS=['太棒了','做得真棒','今天又坚持啦','你真厉害','继续保持','为你点赞','好样的','自律小达人']; // 孩子提交打卡后的随机鼓励语
 function ckClaim(ds,id){ // 孩子端：我已完成（=申请，不计完成，待家长确认）
   if(sessionRole!=='kid')return;
+  if(!getSyncToken()){toast('本设备未配置同步令牌，申请无法同步给家长','err');ckTokOpen();return}
   var b=ckBucket(),st=(b[ds]&&b[ds][id])||{};
   if(st.d)return;
   b[ds]=b[ds]||{};b[ds][id]={c:1,d:0,r:st.r||0,dd:today(),t:Date.now()}; /* dd=实际申请日：周末任务两天共用状态，加分记实际完成日 */
