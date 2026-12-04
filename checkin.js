@@ -358,7 +358,7 @@ function ckMergeAll(a,b){ // 双端合并：d/r 逐字段取大（完成/加分�
       var x=out[ds][tid],y=b[ds][tid];
       if(!x){out[ds][tid]=y;continue}
       var nb=((y.t||0)>=(x.t||0))?y:x; // c 取较新操作的一侧；d/r/m 仍取大，防止旧申请覆盖已确认状态
-      out[ds][tid]={c:nb.c||0,d:Math.max(x.d||0,y.d||0),r:Math.max(x.r||0,y.r||0),m:Math.max(x.m||0,y.m||0),dd:nb.dd||0,t:Math.max(x.t||0,y.t||0)}; /* dd 随较新侧（实际完成日） */
+      out[ds][tid]={c:nb.c||0,d:Math.max(x.d||0,y.d||0),r:Math.max(x.r||0,y.r||0),m:Math.max(x.m||0,y.m||0),x:Math.max(x.x||0,y.x||0),dd:nb.dd||0,t:Math.max(x.t||0,y.t||0)}; /* dd 随较新侧（实际完成日）；x=家长已删除该扣分（豁免）标记，只进不退 */
     }
   }
   var ca=a?a._cfg:null,cb=b?b._cfg:null;
@@ -378,7 +378,7 @@ function ckSweepStale(){ // 孩子申请（待家长确认）超过 24 小时未
       if(id==='_bonus')continue;
       var st=day[id];
       if(st&&st.c&&!st.d&&(now-(st.t||0))>=86400000){
-        day[id]={c:0,d:0,r:st.r||0,m:st.m||0,t:now};changed=true;
+        day[id]={c:0,d:0,r:st.r||0,m:st.m||0,x:st.x||0,dd:st.dd||0,t:now};changed=true;
       }
     }
   }
@@ -454,7 +454,7 @@ document.addEventListener('visibilitychange',function(){ // 切回页面/切换�
 var CK_CHEERS=['太棒了','做得真棒','今天又坚持啦','你真厉害','继续保持','为你点赞','好样的','自律小达人']; // 孩子提交打卡后的随机鼓励语
 function ckClaim(ds,id){ // 孩子端：我已完成（=申请，不计完成，待家长确认）
   if(sessionRole!=='kid')return;
-  if(!ckEditable(ckDate)){toast('只能补做今天和昨天的任务','err');return}
+  if(!ckEditable(ckDate)){toast('只能补做今天和前两天的任务（任务日结束后 48 小时内）','err');return}
   if(!getSyncToken()){toast('本设备未配置同步令牌，申请无法同步给家长','err');ckTokOpen();return}
   var b=ckBucket(),st=(b[ds]&&b[ds][id])||{};
   if(st.d)return;
@@ -465,7 +465,7 @@ function ckClaim(ds,id){ // 孩子端：我已完成（=申请，不计完成，
 }
 function ckConfirm(ds,id){ // 家长端：确认完成（可不经孩子申请直接确认）→ 完成 + 发放原分值（今天/昨天同权）
   if(sessionRole!=='parent')return;
-  if(!ckEditable(ckDate)){toast('只能确认今天和昨天的任务（更早请用补卡）','err');return}
+  if(!ckEditable(ckDate)){toast('只能确认今天和前两天的任务（更早请用补卡）','err');return}
   var b=ckBucket(),st=(b[ds]&&b[ds][id])||{};
   if(st.d)return;
   b[ds]=b[ds]||{};b[ds][id]={c:st.c||0,d:1,r:1,dd:st.dd||today(),t:Date.now()}; /* dd 沿用孩子申请日（直接确认则为确认日） */
@@ -487,9 +487,10 @@ function ckAward(ds,id){ // 加分：ck_reward 系统流水（删除入口已拦
   sd(ad);
   toast('已完成「'+t.name+'」，+'+pts+' 分','ok');
 }
+function ckPenRid(ds,id){return 'ckm_'+ds+'_'+id}
 function ckClearPenalty(ds,id){ // 任务补做成功后撤销该日的必打卡扣分：任务已完成，扣分不成立（否则「补做」等于白扣）
   if(sessionRole!=='parent'||!ad||!ad.records)return 0;
-  var rid='ckm_'+ds+'_'+id,back=0;
+  var rid=ckPenRid(ds,id),back=0;
   for(var i=ad.records.length-1;i>=0;i--){
     var r=ad.records[i];
     if(r&&r.id===rid){back+=(r.score||0);ad.records.splice(i,1)}
@@ -500,9 +501,65 @@ function ckClearPenalty(ds,id){ // 任务补做成功后撤销该日的必打卡
   sd(ad);
   return back;
 }
+function ckPenaltyExempt(rid){ // 删除某条必打卡扣分后的收尾：清「已扣」标记 + 写豁免标记 x=1，自动结算不再补扣、界面不再显示已扣
+  var mt=/^ckm_(\d{4}-\d{2}-\d{2})_(.+)$/.exec(String(rid||''));
+  if(!mt)return;
+  var ds=mt[1],id=mt[2],b=ckBucket(),hit=false;
+  for(var k in b){
+    if(k==='_cfg'||k==='_blind')continue;
+    var day=b[k];if(!day||!day[id])continue;
+    if(k!==ds&&k!==ckStateKey(ds))continue; /* 只处理与这条扣分同源的日期键（周末任务的状态键为周六锚） */
+    var st=day[id];
+    day[id]={c:st.c||0,d:st.d||0,r:st.r||0,m:0,x:1,dd:st.dd||0,mk:st.mk,t:Date.now()};
+    hit=true;
+  }
+  if(!hit){ // 没有状态键（极少见）：直接写豁免标记，保证不会凭空再扣
+    b[ds]=b[ds]||{};
+    var s0=b[ds][id]||{};
+    b[ds][id]={c:s0.c||0,d:s0.d||0,r:s0.r||0,m:0,x:1,dd:s0.dd||0,mk:s0.mk,t:Date.now()};
+  }
+  ckSaveBucket(b);ckQueue();
+}
+function ckDelPenalty(ds,id){ // 家长端：删除某条必打卡扣分（误扣/手动豁免）——总分加回、留墓碑、写豁免标记，之后不再自动补扣
+  if(sessionRole!=='parent'||!ad||!ad.records)return;
+  var rid=ckPenRid(ds,id),back=0;
+  for(var i=ad.records.length-1;i>=0;i--){
+    var r=ad.records[i];
+    if(r&&r.id===rid){back+=(r.score||0);ad.records.splice(i,1)}
+  }
+  if(!back&&!(ad.del&&ad.del['r:'+rid])){toast('没有找到这条扣分记录','err');return}
+  ad.del=ad.del||{};ad.del['r:'+rid]=Date.now(); /* 墓碑：云端旧副本不复活、自动结算也不补记 */
+  if(back){ad.totalPoints=(ad.totalPoints||0)-back;sd(ad)} // back 为负 → 加回总分
+  ckPenaltyExempt(rid);
+  ckShow();render();
+  toast('已删除该扣分'+(back?'，总分 +'+Math.abs(back)+' 分':''),'ok');
+}
+function ckRevokeEarlyPenalties(){ // 自愈：撤销早于「任务日结束后满 48 小时」时点产生的扣分（旧版本/提前结算留下的），撤销后由结算在正确时点重算
+  if(sessionRole!=='parent'||!ad||!ad.records)return 0;
+  var b=ckBucket(),n=0;
+  for(var i=ad.records.length-1;i>=0;i--){
+    var r=ad.records[i];
+    if(!r||String(r.id||'').indexOf('ckm_')!==0)continue;
+    var mt=/^ckm_(\d{4}-\d{2}-\d{2})_(.+)$/.exec(String(r.id));
+    if(!mt)continue;
+    var ds=mt[1],id=mt[2],t=ckTaskById(id);
+    var wk=!!(t&&((t.recur&&t.recur.type==='weekend')||t.type==='weekend'));
+    var due=new Date(ds+'T00:00:00');
+    due.setDate(due.getDate()+(wk?4:CK_GRACE_DAYS+1)); /* 周末任务按周日 24 点算，同样 +48 小时 */
+    if(!(r.timestamp<due.getTime()))continue; /* 未满 48 小时就扣的，一律撤销重算 */
+    ad.records.splice(i,1);
+    ad.totalPoints=(ad.totalPoints||0)-(r.score||0);
+    var k=wk&&t?ckKeyFor(ds,t):ds;
+    if(b[k]&&b[k][id]){b[k][id].m=0;b[k][id].t=Date.now()}
+    n++;
+  }
+  if(!n)return 0;
+  ckSaveBucket(b);sd(ad);markPendingSync();
+  return n;
+}
 function ckMakeup(ds,id){ // 家长端：超过宽限期的历史任务补卡——加原分值一半（向下取整），任务标为已补卡完成（防重复补卡/确认）
   if(sessionRole!=='parent')return;
-  if(ckEditable(ckDate)){toast('今天和昨天的任务请直接「确认完成」，得分与当天一致','err');return}
+  if(ckEditable(ckDate)){toast('今天和前两天的任务请直接「确认完成」，得分与当天一致','err');return}
   var t=ckTaskById(id);if(!t)return;
   var b=ckBucket(),k=ckKeyFor(ds,t),st=(b[k]&&b[k][id])||{};
   if(st.d)return;
@@ -683,14 +740,19 @@ function ckMustSweep(now){ // 必打卡结算规则：只有"完全未动"（无
            此前（含周六/周日22点的当日结算、历史遍历）一律跳过，防止提前扣 */
         if(ckFmtD(now)<ckAddDays(ds,4))continue; /* 周末任务宽限 48 小时：周一、周二均可补，周三起才扣 */
       }
-      var k=ckKeyFor(ds,t),st=(b[k]&&b[k][t.id])||{};
+      var k=ckKeyFor(ds,t),st=(b[k]&&b[k][t.id])||{},rid=ckPenRid(ds,t.id);
       if(st.d||st.c)continue;
+      /* 家长手动删除过这条扣分（墓碑）或已置豁免标记 → 视为豁免：永不自动补扣，并清掉「已扣」标记，界面回到可补做状态 */
+      if(st.x||(ad&&ad.del&&ad.del['r:'+rid])){
+        if(st.m){b[k]=b[k]||{};b[k][t.id]={c:st.c||0,d:st.d||0,r:st.r||0,m:0,x:1,dd:st.dd||0,mk:st.mk,t:Date.now()};changed=true}
+        continue;
+      }
       if(st.m){ // 已标记扣分：孩子端先结算时只写标记、不写账本流水（孩子端数据不落库），家长端补记扣分流水
         if(sessionRole==='parent'&&ad&&ad.records){
-          var rid0='ckm_'+ds+'_'+t.id,has0=false;
-          for(var j0=0;j0<ad.records.length;j0++){if(ad.records[j0].id===rid0){has0=true;break}}
-          if(!has0&&!(ad.del&&ad.del['r:'+rid0])){ // 有删除墓碑=家长已删除该扣分，视为豁免，不再补记
-            ad.records.push({id:rid0,date:ds,timestamp:st.t||Date.now(),type:'down',itemId:'ck_must',name:t.name+'（必打卡未完成）',category:'打卡',score:-(t.pt||CK_PT),note:isWk(t)?'必打卡周末任务宽限至周二24点，逾期未完成自动扣分':'必打卡任务日结束后48小时未完成自动扣分'});
+          var has0=false;
+          for(var j0=0;j0<ad.records.length;j0++){if(ad.records[j0].id===rid){has0=true;break}}
+          if(!has0){
+            ad.records.push({id:rid,date:ds,timestamp:st.t||Date.now(),type:'down',itemId:'ck_must',name:t.name+'（必打卡未完成）',category:'打卡',score:-(t.pt||CK_PT),note:isWk(t)?'必打卡周末任务宽限至周二24点，逾期未完成自动扣分':'必打卡任务日结束后48小时未完成自动扣分'});
             ad.totalPoints-=(t.pt||CK_PT);
             markPendingSync();sd(ad); // 静默补记（后台修账，不弹提示避免每次进页面反复提醒）
           }
@@ -701,9 +763,9 @@ function ckMustSweep(now){ // 必打卡结算规则：只有"完全未动"（无
       b[k][t.id]={c:st.c||0,d:0,r:st.r||0,m:1,t:Date.now()};
       changed=true;
       if(sessionRole==='parent'&&ad&&ad.records){
-        var rid='ckm_'+ds+'_'+t.id,has=false;
+        var has=false;
         for(var j=0;j<ad.records.length;j++){if(ad.records[j].id===rid){has=true;break}}
-        if(!has&&!(ad.del&&ad.del['r:'+rid])){ // 有删除墓碑=家长已删除该扣分，视为豁免，不再重复扣
+        if(!has){
           ad.records.push({id:rid,date:ds,timestamp:Date.now(),type:'down',itemId:'ck_must',name:t.name+'（必打卡未完成）',category:'打卡',score:-(t.pt||CK_PT),note:isWk(t)?'必打卡周末任务宽限至周二24点，逾期未完成自动扣分':'必打卡任务日结束后48小时未完成自动扣分'});
           ad.totalPoints-=(t.pt||CK_PT);
           markPendingSync(); // 防随即 pull 用云端旧账本覆盖刚写的扣分流水
@@ -734,6 +796,8 @@ function ckShow(){
   else{ckSweepStale();ckMustSweep();ckReconcileAwards()}
   var rb=ckRollbackWrongPenalties();
   if(rb>0)toast('已回滚 '+rb+' 条因修改任务产生的历史误扣','ok');
+  var rv=ckRevokeEarlyPenalties(); /* 未满 48 小时就扣的（旧版本遗留）：撤销并按规则重算 */
+  if(rv>0)toast('已撤销 '+rv+' 条提前扣分（任务日结束后未满 48 小时）','ok');
   var tasks=ckTasksFor(ckDate),b=ckBucket();
   var syncHtml='';
   if(!getSyncToken())syncHtml='<span class="ck-sync err" onclick="ckTokOpen()" title="点击配置同步令牌">同步未开启，点击配置令牌</span>';
@@ -760,11 +824,19 @@ function ckShow(){
     var note=t.zw?ckZwText(ckDate):(t.note||'');
     var bd=st.d?'#B9DDB2':(st.c?'#E8D49A':sm.bd); // 已完成绿描边 / 待确认黄描边 / 学科本色
     if(t.must)note+=(note?' · ':'')+'必打卡，任务日结束后48小时内未打卡将扣除相应分值';
-    var mustPending=t.must&&!st.d&&!st.m; // 必打卡且未完成未扣分：描边加重区分
+    var mustPending=t.must&&!st.d&&!st.m&&!st.x; // 必打卡且未完成未扣分（也没被删除扣分豁免）：描边加重区分
     var editable=ckEditable(ckDate); // 今天与前一天：可正常操作，得分与当天一致
     var expired=!editable&&!st.d&&!st.c; // 更早的日期仍未打卡（无家长确认也无孩子申请）：过期未打卡，只能用补卡
+    var penalized=!!(st.m&&!st.d&&!editable&&!st.x); // 已扣分且未豁免：显示「已扣X分」，家长可点掉
+    var penPts=t.pt||CK_PT;
+    if(penalized&&ad&&ad.records){ // 显示实际扣掉的分数（配置改过分值时以流水为准）
+      for(var pi=0;pi<ad.records.length;pi++){var pr=ad.records[pi];if(pr&&pr.id===ckPenRid(k,t.id)){penPts=Math.abs(pr.score||0)||penPts;break}}
+    }
+    var ptChip=penalized
+      ?'<span class="ck-min ck-pen"'+(sessionRole==='parent'?' onclick="ckDelPenalty(\''+k+'\',\''+t.id+'\')" title="点击删除这条必打卡扣分（总分加回，且不再自动补扣）"':' title="必打卡任务日结束后48小时未完成，已扣分"')+'>已扣'+penPts+'分'+(sessionRole==='parent'?' ✕':'')+'</span>'
+      :'<span class="ck-min">+'+(t.pt||CK_PT)+'分</span>';
     html+='<div class="ck-item'+(mustPending?' must-pending':'')+'" style="background:'+sm.bg+';border-color:'+bd+'">'
-      +'<div class="ck-i-l"><div class="ck-nm"><span class="ck-subj" style="background:'+sm.c+'">'+sm.n+'</span>'+escHtml(t.name)+(t.must?'<span class="ck-mustb">必打卡</span>':'')+(t.min?'<span class="ck-min">'+t.min+'min</span>':'')+(st.m&&!st.d&&!editable?'<span class="ck-min" style="color:var(--red-deep)">已扣'+(t.pt||CK_PT)+'分</span>':'<span class="ck-min">+'+(t.pt||CK_PT)+'分</span>')+'</div>'
+      +'<div class="ck-i-l"><div class="ck-nm"><span class="ck-subj" style="background:'+sm.c+'">'+sm.n+'</span>'+escHtml(t.name)+(t.must?'<span class="ck-mustb">必打卡</span>':'')+(t.min?'<span class="ck-min">'+t.min+'min</span>':'')+ptChip+'</div>'
       +(note?'<div class="ck-zw">'+escHtml(note)+'</div>':'')
       +'</div>';
     if(st.d){
@@ -784,7 +856,7 @@ function ckShow(){
   host.innerHTML=html;
   var tipTxt=sessionRole==='kid'
     ?'今天和前两天遗漏的任务都可以补做（得分与当天一致，且不会扣必打卡分）；点「我已完成」后请等家长确认，确认后才加分哦'
-    :'今天和前两天都能确认完成、得分与当天一致（必打卡在任务日结束后满 48 小时才结算）；更早的日期用「补卡」（半分）。每个任务按配置分值计分（默认 5 分）；当日必打卡全部完成额外 +10 分，当日全部完成再额外 +20 分。加分不可删除。';
+    :'今天和前两天都能确认完成、得分与当天一致（必打卡在任务日结束后满 48 小时才结算）；更早的日期用「补卡」（半分）。每个任务按配置分值计分（默认 5 分）；当日必打卡全部完成额外 +10 分，当日全部完成再额外 +20 分。加分不可删除；必打卡扣分可点「已扣X分 ✕」或在账本里删除（总分加回，且不再自动补扣）。';
   document.getElementById('ckTip').innerHTML='<span>'+tipTxt+'</span>'+syncHtml
     +(sessionRole==='parent'?'<button class="ck-cfg-btn" onclick="ckCfgOpen()">管理任务</button>':'');
 }

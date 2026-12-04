@@ -127,13 +127,134 @@ test('奖励档位：必打卡全部完成 +10；当日全部完成 +20', async 
   assert.ok(bb && bb.score === 20, '全勤档 +20');
 });
 
-test('系统流水不可删除（打卡扣分/补卡/奖励）', async () => {
+test('系统流水不可删除（补卡/奖励），必打卡扣分可以删除', async () => {
   const w = await setup();
-  w.ad.records.push({ id: 'ckm_x', date: w.today(), score: -5, itemId: 'ck_must', name: '必打卡未完成' });
   w.ad.records.push({ id: 'ckmk_y', date: w.today(), score: 2, itemId: 'ck_makeup', name: '补卡' });
-  w.deleteRecord('ckm_x');
+  w.ad.records.push({ id: 'ckb_z', date: w.today(), score: 20, itemId: 'ck_bonus', name: '全勤' });
   w.deleteRecord('ckmk_y');
-  assert.equal(w.ad.records.length, 2, '打卡系统流水不应被删除');
+  w.deleteRecord('ckb_z');
+  assert.equal(w.ad.records.length, 2, '补卡/全勤流水不应被删除');
+});
+
+/* ===== 必打卡扣分可删除（误扣/手动豁免）===== */
+
+function seedPenalty(w, ds, score = -5) {
+  /* 配置日设为今天：冻结历史日期，避免结算把过去 7 天整片补扣，聚焦"删除这一条" */
+  const cfg = w.ckBucket();
+  cfg._cfg = { tasks: TASKS, t: Date.now() };
+  w.ckSaveBucket(cfg);
+  w.ad.records.push({
+    id: 'ckm_' + ds + '_6', date: ds, timestamp: Date.now(), type: 'down',
+    itemId: 'ck_must', name: '必打卡任务（必打卡未完成）', category: '打卡', score
+  });
+  w.ad.totalPoints = (w.ad.totalPoints || 0) + score;
+  const b = w.ckBucket();
+  b[ds] = b[ds] || {};
+  b[ds]['6'] = { c: 0, d: 0, r: 0, m: 1, t: Date.now() };
+  w.ckSaveBucket(b);
+}
+
+test('删除扣分（打卡页）：总分加回、留墓碑、写豁免标记，且不再自动补扣', async () => {
+  const w = await setup();
+  const ds = w.ckAddDays(w.today(), -3); /* 已过 48 小时，正常会被扣分 */
+  seedPenalty(w, ds, -5);
+  w.ckDate = ds;
+  w.ckPullAt = Date.now();
+
+  w.ckDelPenalty(ds, '6');
+
+  assert.equal(w.ad.records.filter((r) => r.id === 'ckm_' + ds + '_6').length, 0, '扣分流水应被删除');
+  assert.equal(w.ad.totalPoints, 0, '总分应加回 5');
+  assert.ok(w.ad.del && w.ad.del['r:ckm_' + ds + '_6'], '应留墓碑防云端旧副本复活');
+  const st = (w.ckBucket()[ds] || {})['6'] || {};
+  assert.equal(st.m, 0, '「已扣」标记应清除');
+  assert.equal(st.x, 1, '应写豁免标记');
+
+  w.ckMustSweep(new Date(w.today() + 'T10:00:00'));
+  assert.equal(w.ad.records.filter((r) => r.itemId === 'ck_must').length, 0, '结算不应再补扣');
+  assert.equal(w.ad.totalPoints, 0, '总分不应再掉');
+});
+
+test('删除扣分（账本页）：家长删除后同样豁免，不再被自动结算补扣', async () => {
+  const w = await setup();
+  const ds = w.ckAddDays(w.today(), -3);
+  seedPenalty(w, ds, -5);
+
+  w.deleteRecord('ckm_' + ds + '_6');
+  w.pc && w.pc(); /* 确认删除弹窗 */
+
+  assert.equal(w.ad.records.length, 0, '账本流水应删除');
+  assert.equal(w.ad.totalPoints, 0, '总分加回');
+  const st = (w.ckBucket()[ds] || {})['6'] || {};
+  assert.equal(st.x, 1, '应写豁免标记');
+  w.ckMustSweep(new Date(w.today() + 'T10:00:00'));
+  assert.equal(w.ad.records.filter((r) => r.itemId === 'ck_must').length, 0, '不应补扣');
+});
+
+test('删除扣分后：打卡页不再显示「已扣」，任务回到可补卡状态', async () => {
+  const w = await setup();
+  const ds = w.ckAddDays(w.today(), -3);
+  seedPenalty(w, ds, -5);
+  w.ckDate = ds;
+  w.ckPullAt = Date.now();
+  w.ckShow();
+  assert.ok(w.document.getElementById('ckList').innerHTML.includes('已扣'), '删除前应显示已扣');
+  w.ckDelPenalty(ds, '6');
+  w.ckPullAt = Date.now();
+  w.ckShow();
+  const html = w.document.getElementById('ckList').innerHTML;
+  assert.ok(!html.includes('已扣'), '删除后不再显示已扣');
+  assert.ok(html.includes('过期未打卡'), '仍显示过期未打卡');
+  assert.ok(html.includes('补卡'), '仍可补卡');
+});
+
+test('删除扣分：孩子端同步豁免标记后也不会重新标记已扣', async () => {
+  const w = await setup('kid');
+  const ds = w.ckAddDays(w.today(), -3);
+  const b = w.ckBucket();
+  b[ds] = b[ds] || {};
+  b[ds]['6'] = { c: 0, d: 0, r: 0, m: 0, x: 1, t: Date.now() }; /* 家长删除后同步过来的豁免标记 */
+  w.ckSaveBucket(b);
+  w.ckMustSweep(new Date(w.today() + 'T10:00:00'));
+  const st = (w.ckBucket()[ds] || {})['6'] || {};
+  assert.equal(st.m, 0, '孩子端不应重新标记扣分');
+  assert.equal(st.x, 1, '豁免标记保持');
+});
+
+test('自愈：未满 48 小时就产生的扣分被撤销并加回总分', async () => {
+  const w = await setup();
+  const dsP = w.ckAddDays(w.today(), -2); /* 前天：任务日结束后仅 24~48 小时，不该扣 */
+  w.ad.records.push({
+    id: 'ckm_' + dsP + '_6', date: dsP, timestamp: Date.now() - 30 * 3600000, /* 30 小时前扣的（提前扣） */
+    type: 'down', itemId: 'ck_must', name: '提前扣分', category: '打卡', score: -5
+  });
+  w.ad.totalPoints = -5;
+  const b = w.ckBucket();
+  b[dsP] = b[dsP] || {};
+  b[dsP]['6'] = { c: 0, d: 0, r: 0, m: 1, t: Date.now() };
+  w.ckSaveBucket(b);
+
+  const n = w.ckRevokeEarlyPenalties();
+  assert.equal(n, 1, '应撤销 1 条提前扣分');
+  assert.equal(w.ad.records.length, 0);
+  assert.equal(w.ad.totalPoints, 0, '总分加回');
+  assert.equal(((w.ckBucket()[dsP] || {})['6'] || {}).m, 0, '标记清零，等正确时点再算');
+});
+
+test('自愈：满 48 小时后产生的合法扣分不动', async () => {
+  const w = await setup();
+  const dsO = w.ckAddDays(w.today(), -5);
+  w.ad.records.push({
+    id: 'ckm_' + dsO + '_6', date: dsO, timestamp: Date.now() - 12 * 3600000,
+    type: 'down', itemId: 'ck_must', name: '合法扣分', category: '打卡', score: -5
+  });
+  w.ad.totalPoints = -5;
+  const b = w.ckBucket();
+  b[dsO] = b[dsO] || {};
+  b[dsO]['6'] = { c: 0, d: 0, r: 0, m: 1, t: Date.now() };
+  w.ckSaveBucket(b);
+  assert.equal(w.ckRevokeEarlyPenalties(), 0, '合法扣分不应被撤销');
+  assert.equal(w.ad.totalPoints, -5);
 });
 
 test('激励：连续打卡天数与本周完成天数统计正确', async () => {

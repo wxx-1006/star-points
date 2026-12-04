@@ -516,6 +516,8 @@ body.kid-mode{padding-bottom:72px}
 .ck-nm{font:600 13.5px/1.4 var(--ff);color:#4A3F35}
 .ck-item.done .ck-nm{color:#5B8A4E}
 .ck-min{display:inline-block;font:600 10px/1 var(--ff);color:#A99F90;background:#F6F2E9;border-radius:6px;padding:3px 6px;margin-left:6px;vertical-align:1px}
+.ck-pen{color:var(--red-deep);background:#FDEEEE;cursor:pointer}
+.ck-pen:active{opacity:.7}
 .ck-zw{margin-top:3px;font:500 11px/1.55 var(--ff);color:#8F8578}
 .ck-st{font:700 12.5px/1.3 var(--ff);white-space:nowrap;text-align:right;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;min-height:33px}
 .ck-st.done{color:#5B8A4E}

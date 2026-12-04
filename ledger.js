@@ -472,7 +472,8 @@ function deleteRecord(id){
   if(!r)return;
   // 系统流水不可删除：答题奖励 / 连续打卡里程碑奖励 / 购买补签卡 / 每日打卡确认奖励 / 全勤奖励
   // （删除会破坏对应业务状态：奖励已发放、打卡已达成、补签卡已入库，故一律拦截）
-  if(r.itemId==='quiz_reward'||r.itemId==='quiz_streak_reward'||r.itemId==='quiz_card_buy'||r.itemId==='ck_reward'||r.itemId==='ck_bonus'||r.itemId==='ck_must'||r.itemId==='ck_must_bonus'||r.itemId==='ck_makeup'||r.itemId==='ck_blindbox'){toast('系统积分流水不可删除','err');return}
+  // 例外：必打卡扣分（ck_must）允许删除——误扣/手动豁免，删后写豁免标记，自动结算不再补扣
+  if(r.itemId==='quiz_reward'||r.itemId==='quiz_streak_reward'||r.itemId==='quiz_card_buy'||r.itemId==='ck_reward'||r.itemId==='ck_bonus'||r.itemId==='ck_must_bonus'||r.itemId==='ck_makeup'||r.itemId==='ck_blindbox'){toast('系统积分流水不可删除','err');return}
   var sign=r.score>0?'+':'';
   var action=r.score>0?'减少':'增加';
   sc2('删除记录','删除「'+r.name+'」('+sign+r.score+'分)？总分将'+action+Math.abs(r.score)+'分。',function(){
@@ -480,6 +481,7 @@ function deleteRecord(id){
     ad.records=ad.records.filter(function(x){return x.id!==id});
     if(!ad.del)ad.del={};
     ad.del['r:'+id]=Date.now(); // 删除墓碑：防止云端旧副本在下次合并时复活
+    if(r.itemId==='ck_must'&&typeof ckPenaltyExempt==='function')ckPenaltyExempt(id); // 必打卡扣分：清「已扣」标记+写豁免，自动结算不再补扣
     sd(ad);
     toast('已删除');
     render();
@@ -1247,14 +1249,14 @@ function dataAudit(){ // 返回检查项列表：{name,ok,detail}
   var ghost=0;
   for(var i=0;i<recs.length;i++){var r=recs[i];if(r&&r.id&&del['r:'+r.id])ghost++;}
   out.push({name:'无已删除残留记录',ok:ghost===0,detail:ghost?(ghost+' 条已删除记录仍在账本中'):'正常'});
-  /* ③ 必打卡：已标记扣分但账本缺流水 */
+  /* ③ 必打卡：已标记扣分但账本缺流水（家长已删除/豁免 x=1 的不算缺失） */
   var b=ckBucket(),missing=0,miss=[];
   for(var ds in b){
-    if(ds==='_cfg')continue;
+    if(ds==='_cfg'||ds==='_blind')continue;
     var day=b[ds];
     for(var id in day){
       var st=day[id];
-      if(st&&st.m===1&&!recs.some(function(x){return x&&x.id==='ckm_'+ds+'_'+id})){
+      if(st&&st.m===1&&!st.x&&!del['r:ckm_'+ds+'_'+id]&&!recs.some(function(x){return x&&x.id==='ckm_'+ds+'_'+id})){
         missing++;
         if(miss.length<3)miss.push(ds+' '+id);
       }
