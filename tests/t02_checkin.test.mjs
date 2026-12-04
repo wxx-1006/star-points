@@ -33,9 +33,9 @@ test('必打卡：次日仍在宽限期，不扣昨天的分（允许补做）',
   assert.equal(w.ad.records.filter((r) => r.id === 'ckm_' + dsY + '_6').length, 0);
 });
 
-test('必打卡：宽限期结束后（第三天）补扫并扣分（流水日期=任务所属日）', async () => {
+test('必打卡：任务日结束满 48 小时（第 3 天）才扣分（流水日期=任务所属日）', async () => {
   const w = await setup();
-  const dsY = w.ckAddDays(w.today(), -2); /* 前天：昨天已过完宽限期 */
+  const dsY = w.ckAddDays(w.today(), -3); /* 3 天前：宽限期（任务日+2 天）已过 */
   w.ckMustSweep(new Date(w.today() + 'T00:30:00'));
   const st = (w.ckBucket()[dsY] || {})['6'] || {};
   assert.equal(st.m, 1, '超出宽限期应标记扣分');
@@ -47,8 +47,8 @@ test('必打卡：宽限期结束后（第三天）补扫并扣分（流水日�
 
 test('必打卡：孩子端结算只写标记、不写账本流水（孩子端数据不落库）', async () => {
   const w = await setup('kid');
-  w.ckMustSweep(new Date(w.today() + 'T00:30:00')); /* 前天任务已过宽限期 */
-  const dsY = w.ckAddDays(w.today(), -2);
+  w.ckMustSweep(new Date(w.today() + 'T00:30:00')); /* 3 天前任务已过宽限期 */
+  const dsY = w.ckAddDays(w.today(), -3);
   const st = (w.ckBucket()[dsY] || {})['6'] || {};
   assert.equal(st.m, 1, '孩子端应写扣分标记');
   assert.equal(w.ad.records.length, 0, '孩子端不应产生账本流水');
@@ -56,7 +56,7 @@ test('必打卡：孩子端结算只写标记、不写账本流水（孩子端�
 
 test('必打卡：家长端为孩子端已标记的任务补记扣分流水（自愈）', async () => {
   const w = await setup('kid');
-  const dsY = w.ckAddDays(w.today(), -2); /* 超出宽限期 */
+  const dsY = w.ckAddDays(w.today(), -3); /* 超出宽限期 */
   w.ckMustSweep(new Date(w.today() + 'T00:30:00'));
   assert.equal(w.ad.records.length, 0);
   w.sessionRole = 'parent';
@@ -79,7 +79,7 @@ test('必打卡：补记流水后重复结算幂等（不重复扣）', async ()
 
 test('必打卡：已删除（墓碑）的扣分不再自动补记（视为豁免）', async () => {
   const w = await setup();
-  const dsY = w.ckAddDays(w.today(), -2); /* 超出宽限期 */
+  const dsY = w.ckAddDays(w.today(), -3); /* 超出宽限期 */
   const b = w.ckBucket();
   b[dsY] = b[dsY] || {}; b[dsY]['6'] = { c: 0, d: 0, r: 0, m: 1, t: Date.now() };
   w.ckSaveBucket(b);
@@ -627,7 +627,7 @@ test('宽限期：昨天任务孩子可申请完成（状态待家长确认）',
 
 test('宽限期：前天（超出宽限期）孩子不能申请，家长走补卡半分', async () => {
   const w = await setup('kid');
-  const dsX = w.ckAddDays(w.today(), -2);
+  const dsX = w.ckAddDays(w.today(), -3);
   w.ckDate = dsX;
   w.ckClaim(dsX, '6');
   const st = (w.ckBucket()[dsX] || {})['6'] || {};
@@ -666,9 +666,15 @@ test('宽限期渲染：昨天显示可操作按钮，前天显示过期未打�
 
   w.ckDate = w.ckAddDays(w.today(), -2);
   w.ckShow();
+  const pHtml = w.document.getElementById('ckList').innerHTML;
+  assert.ok(pHtml.includes('确认完成'), '前天（48 小时内）仍可操作');
+  assert.ok(!pHtml.includes('过期未打卡'), '前天仍在宽限期');
+
+  w.ckDate = w.ckAddDays(w.today(), -3);
+  w.ckShow();
   const xHtml = w.document.getElementById('ckList').innerHTML;
-  assert.ok(xHtml.includes('过期未打卡'), '前天应显示过期未打卡');
-  assert.ok(xHtml.includes('补卡 +2 分'), '前天提供半分补卡');
+  assert.ok(xHtml.includes('过期未打卡'), '超出宽限期才显示过期未打卡');
+  assert.ok(xHtml.includes('补卡 +2 分'), '超出宽限期提供半分补卡');
 });
 
 test('宽限期渲染：孩子端昨天显示「我已完成」，前天显示「过期未打卡」', async () => {
@@ -682,6 +688,89 @@ test('宽限期渲染：孩子端昨天显示「我已完成」，前天显示�
 
   w.ckDate = w.ckAddDays(w.today(), -2);
   w.ckShow();
+  const pHtml = w.document.getElementById('ckList').innerHTML;
+  assert.ok(pHtml.includes('我已完成'), '孩子端前天仍可点「我已完成」');
+
+  w.ckDate = w.ckAddDays(w.today(), -3);
+  w.ckShow();
   const xHtml = w.document.getElementById('ckList').innerHTML;
-  assert.ok(xHtml.includes('过期未打卡'), '孩子端前天显示过期未打卡');
+  assert.ok(xHtml.includes('过期未打卡'), '孩子端超出宽限期才显示过期未打卡');
+});
+
+/* ===== 48 小时宽限：扣分不提前，补做可冲抵已扣分 ===== */
+
+test('48 小时宽限：前天任务仍不扣分（任务日结束后未满 48 小时）', async () => {
+  const w = await setup();
+  const dsP = w.ckAddDays(w.today(), -2);
+  w.ckMustSweep(new Date(w.today() + 'T23:50:00'));
+  const st = (w.ckBucket()[dsP] || {})['6'] || {};
+  assert.notEqual(st.m, 1, '前天的必打卡不应被扣（仍在 48 小时内）');
+  assert.equal(w.ad.records.filter((r) => r.id === 'ckm_' + dsP + '_6').length, 0, '前天不应产生扣分流水');
+});
+
+test('48 小时宽限：前天任务家长确认，得全分', async () => {
+  const w = await setup();
+  const dsP = w.ckAddDays(w.today(), -2);
+  w.ckDate = dsP;
+  w.ckConfirm(dsP, '6');
+  const st = (w.ckBucket()[dsP] || {})['6'] || {};
+  assert.equal(st.d, 1, '前天的任务仍可确认');
+  assert.equal(st.mk, undefined, '不是补卡（全分）');
+  const rec = w.ad.records.find((r) => r.id === 'ck_' + dsP + '_6');
+  assert.ok(rec && rec.score === 5, '得全分 5');
+});
+
+test('扣分冲抵：已被提前扣分的任务，家长补确认后扣分撤销并加回总分', async () => {
+  const w = await setup();
+  const dsY = w.ckAddDays(w.today(), -1);
+  /* 模拟旧版本/提前结算留下的扣分 */
+  w.ad.records.push({
+    id: 'ckm_' + dsY + '_6', date: dsY, timestamp: Date.now(), type: 'down',
+    itemId: 'ck_must', name: '必打卡未完成', category: '打卡', score: -5
+  });
+  w.ad.totalPoints = -5;
+  const b = w.ckBucket();
+  b[dsY] = b[dsY] || {};
+  b[dsY]['6'] = { c: 0, d: 0, r: 0, m: 1, t: Date.now() };
+  w.ckSaveBucket(b);
+
+  w.ckDate = dsY;
+  w.ckConfirm(dsY, '6');
+
+  assert.equal(w.ad.records.filter((r) => r.id === 'ckm_' + dsY + '_6').length, 0, '扣分流水应被撤销');
+  assert.ok(w.ad.del && w.ad.del['r:ckm_' + dsY + '_6'], '应留墓碑防止云端旧副本复活扣分');
+  const rec = w.ad.records.find((r) => r.id === 'ck_' + dsY + '_6');
+  assert.ok(rec && rec.score === 5, '打卡加全分');
+  assert.equal(w.ad.totalPoints, 35, '总分 = 打卡 5 + 必打卡档 10 + 全勤 20（扣分已撤销）');
+});
+
+test('扣分冲抵：补卡（超出宽限期）同样撤销扣分', async () => {
+  const w = await setup();
+  const dsX = w.ckAddDays(w.today(), -5);
+  w.ad.records.push({
+    id: 'ckm_' + dsX + '_6', date: dsX, timestamp: Date.now(), type: 'down',
+    itemId: 'ck_must', name: '必打卡未完成', category: '打卡', score: -5
+  });
+  w.ad.totalPoints = -5;
+  w.ckDate = dsX;
+  w.ckMakeup(dsX, '6');
+  assert.equal(w.ad.records.filter((r) => r.id === 'ckm_' + dsX + '_6').length, 0, '补卡后扣分应撤销');
+  const mk = w.ad.records.find((r) => r.id === 'ckmk_' + dsX + '_6');
+  assert.ok(mk && mk.score === 2, '补卡仍是半分');
+  assert.equal(w.ad.totalPoints, 12, '总分 = 补卡 2 + 撤销扣分 5 + 必打卡档 10');
+});
+
+test('扣分冲抵：宽限期内渲染不显示「已扣」，避免误以为已被罚', async () => {
+  const w = await setup();
+  const dsP = w.ckAddDays(w.today(), -2);
+  const b = w.ckBucket();
+  b[dsP] = b[dsP] || {};
+  b[dsP]['6'] = { c: 0, d: 0, r: 0, m: 1, t: Date.now() };
+  w.ckSaveBucket(b);
+  w.ckPullAt = Date.now();
+  w.ckDate = dsP;
+  w.ckShow();
+  const html = w.document.getElementById('ckList').innerHTML;
+  assert.ok(!html.includes('已扣'), '宽限期内不显示已扣标签');
+  assert.ok(html.includes('+5分'), '显示正常分值');
 });
