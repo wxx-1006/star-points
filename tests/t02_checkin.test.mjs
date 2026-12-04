@@ -24,12 +24,21 @@ test('必打卡：当天 23:50 尚未过完时不扣分（24 点规则）', asyn
   assert.notEqual(st.m, 1, '当天未过完不应标记扣分');
 });
 
-test('必打卡：次日 0:30 补扫昨天并扣分（流水日期=任务所属日）', async () => {
+test('必打卡：次日仍在宽限期，不扣昨天的分（允许补做）', async () => {
   const w = await setup();
   const dsY = w.ckAddDays(w.today(), -1);
+  w.ckMustSweep(new Date(w.today() + 'T23:50:00')); /* 今天全天：昨天仍是宽限期 */
+  const st = (w.ckBucket()[dsY] || {})['6'] || {};
+  assert.notEqual(st.m, 1, '宽限期内不应扣昨天未完成的分');
+  assert.equal(w.ad.records.filter((r) => r.id === 'ckm_' + dsY + '_6').length, 0);
+});
+
+test('必打卡：宽限期结束后（第三天）补扫并扣分（流水日期=任务所属日）', async () => {
+  const w = await setup();
+  const dsY = w.ckAddDays(w.today(), -2); /* 前天：昨天已过完宽限期 */
   w.ckMustSweep(new Date(w.today() + 'T00:30:00'));
   const st = (w.ckBucket()[dsY] || {})['6'] || {};
-  assert.equal(st.m, 1, '应标记扣分');
+  assert.equal(st.m, 1, '超出宽限期应标记扣分');
   const pen = w.ad.records.filter((r) => r.id === 'ckm_' + dsY + '_6');
   assert.equal(pen.length, 1);
   assert.equal(pen[0].date, dsY);
@@ -38,13 +47,16 @@ test('必打卡：次日 0:30 补扫昨天并扣分（流水日期=任务所属�
 
 test('必打卡：孩子端结算只写标记、不写账本流水（孩子端数据不落库）', async () => {
   const w = await setup('kid');
-  w.ckMustSweep(new Date(w.today() + 'T00:30:00'));
+  w.ckMustSweep(new Date(w.today() + 'T00:30:00')); /* 前天任务已过宽限期 */
+  const dsY = w.ckAddDays(w.today(), -2);
+  const st = (w.ckBucket()[dsY] || {})['6'] || {};
+  assert.equal(st.m, 1, '孩子端应写扣分标记');
   assert.equal(w.ad.records.length, 0, '孩子端不应产生账本流水');
 });
 
 test('必打卡：家长端为孩子端已标记的任务补记扣分流水（自愈）', async () => {
   const w = await setup('kid');
-  const dsY = w.ckAddDays(w.today(), -1);
+  const dsY = w.ckAddDays(w.today(), -2); /* 超出宽限期 */
   w.ckMustSweep(new Date(w.today() + 'T00:30:00'));
   assert.equal(w.ad.records.length, 0);
   w.sessionRole = 'parent';
@@ -67,7 +79,7 @@ test('必打卡：补记流水后重复结算幂等（不重复扣）', async ()
 
 test('必打卡：已删除（墓碑）的扣分不再自动补记（视为豁免）', async () => {
   const w = await setup();
-  const dsY = w.ckAddDays(w.today(), -1);
+  const dsY = w.ckAddDays(w.today(), -2); /* 超出宽限期 */
   const b = w.ckBucket();
   b[dsY] = b[dsY] || {}; b[dsY]['6'] = { c: 0, d: 0, r: 0, m: 1, t: Date.now() };
   w.ckSaveBucket(b);
@@ -103,7 +115,7 @@ test('补卡：重复补卡被拦截（不重复加分）', async () => {
 
 test('奖励档位：必打卡全部完成 +10；当日全部完成 +20', async () => {
   const w = await setup();
-  const ds = '2026-10-21';
+  const ds = w.today(); /* 只能在宽限期（今天/昨天）确认 */
   const b = w.ckBucket();
   b[ds] = b[ds] || {}; b[ds]['6'] = { c: 1, d: 0, r: 0, dd: ds, t: Date.now() };
   w.ckSaveBucket(b);
@@ -585,4 +597,91 @@ test('ckSyncPush：无令牌返回 false（供调用方如实反馈）', async (
   /* 不配 token */
   const r = await w.ckSyncPush();
   assert.equal(r, false, '无令牌时 ckSyncPush 返回 false');
+});
+
+/* ===== 宽限期：今天 + 前一天都可正常操作，得分与当天一致 ===== */
+
+test('宽限期：昨天任务家长确认完成，得全分（不按补卡半分）', async () => {
+  const w = await setup();
+  const dsY = w.ckAddDays(w.today(), -1);
+  w.ckDate = dsY;
+  w.ckConfirm(dsY, '6');
+  const st = (w.ckBucket()[dsY] || {})['6'] || {};
+  assert.equal(st.d, 1, '昨天任务应可确认完成');
+  assert.equal(st.mk, undefined, '不应被标成补卡（补卡才有 mk 半分数）');
+  const rec = w.ad.records.find((r) => r.id === 'ck_' + dsY + '_6');
+  assert.ok(rec, '应写全分打卡流水');
+  assert.equal(rec.score, 5, '得分与当天一致（5 分，不是一半）');
+  assert.ok(rec.date === dsY || rec.date === w.today(), '流水记在实际完成日（今天确认即今天）');
+});
+
+test('宽限期：昨天任务孩子可申请完成（状态待家长确认）', async () => {
+  const w = await setup('kid');
+  const dsY = w.ckAddDays(w.today(), -1);
+  w.ckDate = dsY;
+  w.ckClaim(dsY, '6');
+  const st = (w.ckBucket()[dsY] || {})['6'] || {};
+  assert.equal(st.c, 1, '孩子端昨天任务应能提交申请');
+  assert.equal(st.d, 0, '仍需家长确认');
+});
+
+test('宽限期：前天（超出宽限期）孩子不能申请，家长走补卡半分', async () => {
+  const w = await setup('kid');
+  const dsX = w.ckAddDays(w.today(), -2);
+  w.ckDate = dsX;
+  w.ckClaim(dsX, '6');
+  const st = (w.ckBucket()[dsX] || {})['6'] || {};
+  assert.equal(st.c, undefined, '超出宽限期不能提交申请');
+
+  const p = await loadIndex();
+  p.currentUser = PHONE;
+  p.sessionRole = 'parent';
+  p.localStorage.setItem('sp_gh_token', 'tok');
+  seedCkTasks(p, PHONE, TASKS);
+  p.ad = mkAd();
+  p.ckDate = dsX;
+  p.ckMakeup(dsX, '6');
+  const mst = (p.ckBucket()[dsX] || {})['6'] || {};
+  assert.equal(mst.mk, 2, '超出宽限期仍是补卡半分');
+  assert.equal(p.ad.records.find((r) => r.id === 'ckmk_' + dsX + '_6').score, 2);
+});
+
+test('宽限期：家长不能对更早日期直接确认（必须走补卡）', async () => {
+  const w = await setup();
+  const dsX = w.ckAddDays(w.today(), -3);
+  w.ckDate = dsX;
+  w.ckConfirm(dsX, '6');
+  assert.equal((w.ckBucket()[dsX] || {})['6'], undefined, '更早日期不应被直接确认');
+  assert.equal(w.ad.records.length, 0, '不应产生流水');
+});
+
+test('宽限期渲染：昨天显示可操作按钮，前天显示过期未打卡+补卡', async () => {
+  const w = await setup();
+  w.ckPullAt = Date.now(); /* 跳过拉取，聚焦渲染 */
+  w.ckDate = w.ckAddDays(w.today(), -1);
+  w.ckShow();
+  const yHtml = w.document.getElementById('ckList').innerHTML;
+  assert.ok(yHtml.includes('确认完成'), '昨天应显示可操作的「确认完成」');
+  assert.ok(!yHtml.includes('过期未打卡'), '昨天不算过期');
+
+  w.ckDate = w.ckAddDays(w.today(), -2);
+  w.ckShow();
+  const xHtml = w.document.getElementById('ckList').innerHTML;
+  assert.ok(xHtml.includes('过期未打卡'), '前天应显示过期未打卡');
+  assert.ok(xHtml.includes('补卡 +2 分'), '前天提供半分补卡');
+});
+
+test('宽限期渲染：孩子端昨天显示「我已完成」，前天显示「过期未打卡」', async () => {
+  const w = await setup('kid');
+  w.ckPullAt = Date.now();
+  w.ckDate = w.ckAddDays(w.today(), -1);
+  w.ckShow();
+  const yHtml = w.document.getElementById('ckList').innerHTML;
+  assert.ok(yHtml.includes('我已完成'), '孩子端昨天应能点「我已完成」');
+  assert.ok(!yHtml.includes('过期未打卡'));
+
+  w.ckDate = w.ckAddDays(w.today(), -2);
+  w.ckShow();
+  const xHtml = w.document.getElementById('ckList').innerHTML;
+  assert.ok(xHtml.includes('过期未打卡'), '孩子端前天显示过期未打卡');
 });
