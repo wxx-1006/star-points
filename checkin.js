@@ -553,27 +553,27 @@ function ckDelPenalty(ds,id){ // 家长端：删除某条必打卡扣分（误�
   ckShow();render();
   toast('已删除该扣分'+(back?'，总分 +'+Math.abs(back)+' 分':''),'ok');
 }
-function ckRevokeEarlyPenalties(){ // 自愈：撤销早于「任务日结束后满 48 小时」时点产生的扣分（旧版本/提前结算留下的），撤销后由结算在正确时点重算
+function ckPenaltyDueAt(ds,t){ // 必打卡应扣时点：任务日结束满 48 小时（= 任务日 +3 天 0 点；周末任务锚周六，按周日 24 点起算 → 周三 0 点）
+  var wk=!!(t&&((t.recur&&t.recur.type==='weekend')||t.type==='weekend'));
+  var due=new Date(ds+'T00:00:00');
+  due.setDate(due.getDate()+(wk?4:CK_GRACE_DAYS+1));
+  return due.getTime();
+}
+function ckFixPenaltyTimes(){ /* 自愈：旧版本/提前结算写下的扣分流水，时间戳早于应扣时点 → 只把时间戳校正到应扣时点。
+     不删流水、不改总分：删记录会因云端旧副本无墓碑而在下次合并时复活，导致每次进页面都「撤销 N 条」空转 */
   if(sessionRole!=='parent'||!ad||!ad.records)return 0;
-  var b=ckBucket(),n=0;
-  for(var i=ad.records.length-1;i>=0;i--){
+  var n=0;
+  for(var i=0;i<ad.records.length;i++){
     var r=ad.records[i];
     if(!r||String(r.id||'').indexOf('ckm_')!==0)continue;
     var mt=/^ckm_(\d{4}-\d{2}-\d{2})_(.+)$/.exec(String(r.id));
     if(!mt)continue;
-    var ds=mt[1],id=mt[2],t=ckTaskById(id);
-    var wk=!!(t&&((t.recur&&t.recur.type==='weekend')||t.type==='weekend'));
-    var due=new Date(ds+'T00:00:00');
-    due.setDate(due.getDate()+(wk?4:CK_GRACE_DAYS+1)); /* 周末任务按周日 24 点算，同样 +48 小时 */
-    if(!(r.timestamp<due.getTime()))continue; /* 未满 48 小时就扣的，一律撤销重算 */
-    ad.records.splice(i,1);
-    ad.totalPoints=(ad.totalPoints||0)-(r.score||0);
-    var k=wk&&t?ckKeyFor(ds,t):ds;
-    if(b[k]&&b[k][id]){b[k][id].m=0;b[k][id].t=Date.now()}
-    n++;
+    var due=ckPenaltyDueAt(mt[1],ckTaskById(mt[2]));
+    if(due>Date.now())continue; /* 还没到应扣时点（宽限期内）：本次不动，等过了时点再校正 */
+    if(!(r.timestamp<due))continue;
+    r.timestamp=due;n++;
   }
-  if(!n)return 0;
-  ckSaveBucket(b);sd(ad);markPendingSync();
+  if(n)sd(ad);
   return n;
 }
 function ckMakeup(ds,id){ // 家长端：超过宽限期的历史任务补卡——加原分值一半（向下取整），任务标为已补卡完成（防重复补卡/确认）
@@ -816,8 +816,7 @@ function ckShow(){
   else{ckSweepStale();ckMustSweep();ckReconcileAwards()}
   var rb=ckRollbackWrongPenalties();
   if(rb>0)toast('已回滚 '+rb+' 条因修改任务产生的历史误扣','ok');
-  var rv=ckRevokeEarlyPenalties(); /* 未满 48 小时就扣的（旧版本遗留）：撤销并按规则重算 */
-  if(rv>0)toast('已撤销 '+rv+' 条提前扣分（任务日结束后未满 48 小时）','ok');
+  ckFixPenaltyTimes(); /* 旧版本遗留提前扣分：静默把时间戳校正到应扣时点（不删流水、不弹提示、幂等） */
   var fd=ckFixAwardDates(); /* 历史遗留：补做昨天/前天的任务，积分曾被记到确认当天，这里归回任务所属日 */
   if(fd>0)toast('已把 '+fd+' 条打卡积分归到任务当天日期','ok');
   var tasks=ckTasksFor(ckDate),b=ckBucket();
@@ -845,7 +844,7 @@ function ckShow(){
     var sm=CK_SUBJ[t.subj]||CK_SUBJ.other;
     var note=t.zw?ckZwText(ckDate):(t.note||'');
     var bd=st.d?'#B9DDB2':(st.c?'#E8D49A':sm.bd); // 已完成绿描边 / 待确认黄描边 / 学科本色
-    if(t.must)note+=(note?' · ':'')+'必打卡，任务日结束后48小时内未打卡将扣除相应分值';
+    if(t.must)note+=(note?' · ':'')+'必打卡，48小时内未完成将扣分';
     var mustPending=t.must&&!st.d&&!st.m&&!st.x; // 必打卡且未完成未扣分（也没被删除扣分豁免）：描边加重区分
     var editable=ckEditable(ckDate); // 今天与前一天：可正常操作，得分与当天一致
     var expired=!editable&&!st.d&&!st.c; // 更早的日期仍未打卡（无家长确认也无孩子申请）：过期未打卡，只能用补卡
@@ -876,9 +875,7 @@ function ckShow(){
     html+='</div>';
   }
   host.innerHTML=html;
-  var tipTxt=sessionRole==='kid'
-    ?'今天和前两天遗漏的任务都可以补做（得分与当天一致，且不会扣必打卡分）；点「我已完成」后请等家长确认，确认后才加分哦'
-    :'今天和前两天都能确认完成、得分与当天一致（必打卡在任务日结束后满 48 小时才结算）；更早的日期用「补卡」（半分）。每个任务按配置分值计分（默认 5 分）；当日必打卡全部完成额外 +10 分，当日全部完成再额外 +20 分。加分不可删除；必打卡扣分可点「已扣X分 ✕」或在账本里删除（总分加回，且不再自动补扣）。';
+  var tipTxt='每日打卡完成获得相应积分，48小时内必打卡任务未打卡完成将会扣除相应积分，补卡得一半积分。';
   document.getElementById('ckTip').innerHTML='<span>'+tipTxt+'</span>'+syncHtml
     +(sessionRole==='parent'?'<button class="ck-cfg-btn" onclick="ckCfgOpen()">管理任务</button>':'');
 }
@@ -899,7 +896,7 @@ function ckCfgRender(){
   for(var i=0;i<tasks.length;i++){
     var t=tasks[i],sm=CK_SUBJ[t.subj]||CK_SUBJ.other,oi=raw.indexOf(t); /* 原数组下标：编辑/删除按原始索引操作 */
     var note=t.zw?'备注：按作文三阶段计划自动显示':(t.note||'');
-    if(t.must)note+=(note?' · ':'')+'必打卡，任务日结束后48小时内未打卡将扣除相应分值';
+    if(t.must)note+=(note?' · ':'')+'必打卡，48小时内未完成将扣分';
     html+='<div class="ck-cfg-row">'
       +'<div class="ck-cfg-i"><div class="ck-nm"><span class="ck-subj" style="background:'+sm.c+'">'+sm.n+'</span>'+escHtml(t.name)+(t.must?'<span class="ck-mustb">必打卡</span>':'')+(t.min?'<span class="ck-min">'+t.min+'min</span>':'')+'<span class="ck-min">+'+(t.pt||CK_PT)+'分</span></div>'
       +'<div class="ck-zw">'+escHtml(ckRecurDesc(t))+(note?' · '+escHtml(note):'')+'</div></div>'

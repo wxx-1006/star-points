@@ -224,24 +224,39 @@ test('删除扣分：孩子端同步豁免标记后也不会重新标记已扣',
   assert.equal(st.x, 1, '豁免标记保持');
 });
 
-test('自愈：未满 48 小时就产生的扣分被撤销并加回总分', async () => {
+test('自愈：提前扣分的流水只校正时间戳（不删流水、不动总分、幂等）', async () => {
   const w = await setup();
-  const dsP = w.ckAddDays(w.today(), -2); /* 前天：任务日结束后仅 24~48 小时，不该扣 */
+  const dsO = w.ckAddDays(w.today(), -5); /* 5 天前：应扣时点已过，属于旧版本提前写下的扣分 */
   w.ad.records.push({
-    id: 'ckm_' + dsP + '_6', date: dsP, timestamp: Date.now() - 30 * 3600000, /* 30 小时前扣的（提前扣） */
+    id: 'ckm_' + dsO + '_6', date: dsO, timestamp: new Date(dsO + 'T22:00:00').getTime(), /* 旧版本当天 22 点就扣了 */
     type: 'down', itemId: 'ck_must', name: '提前扣分', category: '打卡', score: -5
   });
   w.ad.totalPoints = -5;
   const b = w.ckBucket();
-  b[dsP] = b[dsP] || {};
-  b[dsP]['6'] = { c: 0, d: 0, r: 0, m: 1, t: Date.now() };
+  b[dsO] = b[dsO] || {};
+  b[dsO]['6'] = { c: 0, d: 0, r: 0, m: 1, t: Date.now() };
   w.ckSaveBucket(b);
 
-  const n = w.ckRevokeEarlyPenalties();
-  assert.equal(n, 1, '应撤销 1 条提前扣分');
-  assert.equal(w.ad.records.length, 0);
-  assert.equal(w.ad.totalPoints, 0, '总分加回');
-  assert.equal(((w.ckBucket()[dsP] || {})['6'] || {}).m, 0, '标记清零，等正确时点再算');
+  const n = w.ckFixPenaltyTimes();
+  assert.equal(n, 1, '应校正 1 条');
+  assert.equal(w.ad.records.length, 1, '流水保留（删了会被云端旧副本复活 → 反复弹提示）');
+  assert.equal(w.ad.totalPoints, -5, '总分不变');
+  const due = new Date(dsO + 'T00:00:00');
+  due.setDate(due.getDate() + 3);
+  assert.equal(w.ad.records[0].timestamp, due.getTime(), '时间戳校正到应扣时点');
+  assert.equal(w.ckFixPenaltyTimes(), 0, '幂等：重复执行不再改动');
+});
+
+test('自愈：宽限期内（还没到应扣时点）的流水本次不动', async () => {
+  const w = await setup();
+  const dsP = w.ckAddDays(w.today(), -2); /* 前天：应扣时点=明天 0 点，还没到 */
+  w.ad.records.push({
+    id: 'ckm_' + dsP + '_6', date: dsP, timestamp: Date.now() - 30 * 3600000,
+    type: 'down', itemId: 'ck_must', name: '提前扣分', category: '打卡', score: -5
+  });
+  w.ad.totalPoints = -5;
+  assert.equal(w.ckFixPenaltyTimes(), 0, '未到应扣时点 → 不校正、不删、不弹提示');
+  assert.equal(w.ad.records.length, 1);
 });
 
 test('自愈：满 48 小时后产生的合法扣分不动', async () => {
@@ -256,7 +271,7 @@ test('自愈：满 48 小时后产生的合法扣分不动', async () => {
   b[dsO] = b[dsO] || {};
   b[dsO]['6'] = { c: 0, d: 0, r: 0, m: 1, t: Date.now() };
   w.ckSaveBucket(b);
-  assert.equal(w.ckRevokeEarlyPenalties(), 0, '合法扣分不应被撤销');
+  assert.equal(w.ckFixPenaltyTimes(), 0, '合法扣分不应被改动');
   assert.equal(w.ad.totalPoints, -5);
 });
 
