@@ -476,16 +476,35 @@ function ckConfirm(ds,id){ // 家长端：确认完成（可不经孩子申请�
   ckDayBonus(ckDate); // 当日全部完成 → 额外 +20 全勤奖励
   ckShow();render();
 }
-function ckAward(ds,id){ // 加分：ck_reward 系统流水（删除入口已拦截），计入总分；分值按任务配置（默认 5）；周末任务加分记实际完成日（dd）
+function ckAward(ds,id){ // 加分：ck_reward 系统流水（删除入口已拦截），计入总分；分值按任务配置（默认 5）
+  /* 流水日期：补做昨天/前天的任务记在「任务所属日」(ds)，不进今天/补做当天的账；
+     周末任务周三补做前可在周六或周日完成，若实际完成日仍属同一次周末任务则记实际完成日（dd），不在周末内则归周六 */
   var t=ckTaskById(id);if(!t)return;
-  var b=ckBucket(),st=(b[ds]&&b[ds][id])||{};
+  var bs=ckBucket(),bd=bs[ds]||{},st=bd[id]||{},rd=(st.dd&&ckKeyFor(st.dd,t)===ds)?st.dd:ds;
   var pts=t.pt||CK_PT,rid='ck_'+ds+'_'+id,has=false;
   for(var i=0;i<ad.records.length;i++){if(ad.records[i].id===rid){has=true;break}}
   if(has)return; // 账本已有该流水：防重复加分（兜底）
-  ad.records.push({id:rid,date:st.dd||ds,timestamp:Date.now(),type:'up',itemId:'ck_reward',name:t.name+'（打卡）',category:'打卡',score:pts,note:'每日打卡·家长确认'});
+  ad.records.push({id:rid,date:rd,timestamp:Date.now(),type:'up',itemId:'ck_reward',name:t.name+'（打卡）',category:'打卡',score:pts,note:'每日打卡·家长确认'});
   ad.totalPoints+=pts;
   sd(ad);
   toast('已完成「'+t.name+'」，+'+pts+' 分','ok');
+}
+function ckFixAwardDates(){ // 自愈：打卡加分流水的日期归到「任务所属日」（id 里的日期），修掉早期按"实际确认日"记账把补做积分挪到今天的问题；周末任务在同一周末内完成的保留实际完成日
+  if(!ad||!ad.records)return 0;
+  var n=0;
+  for(var i=0;i<ad.records.length;i++){
+    var r=ad.records[i];
+    if(!r||r.itemId!=='ck_reward')continue;
+    var mt=/^ck_(\d{4}-\d{2}-\d{2})_([\s\S]+)$/.exec(String(r.id||''));
+    if(!mt)continue;
+    var ds=mt[1];
+    if(r.date===ds)continue;
+    var t=ckTaskById(mt[2]);
+    if(t&&r.date&&ckKeyFor(r.date,t)===ds)continue; /* 周末任务：完成日在同一周末（周六/周日）→ 保留完成日 */
+    r.date=ds;n++;
+  }
+  if(n)sd(ad);
+  return n;
 }
 function ckPenRid(ds,id){return 'ckm_'+ds+'_'+id}
 function ckClearPenalty(ds,id){ // 任务补做成功后撤销该日的必打卡扣分：任务已完成，扣分不成立（否则「补做」等于白扣）
@@ -644,7 +663,7 @@ function ckReconcileAwards(){ // 自愈：打卡状态已确认加分、但账�
       var t=ckTaskById(id);
       if(!t){ /* 任务已删除且无快照（早期数据）：按完成时的分值兜底补回，绝不因删任务丢掉历史加分 */
         var p0=(st.mk!=null)?st.mk:CK_PT;
-        ad.records.push({id:rid,date:st.dd||ds,timestamp:st.t||Date.now(),type:'up',itemId:'ck_reward',name:'打卡（历史任务）',category:'打卡',score:p0,note:'历史打卡补记（原任务已删除）'});
+        ad.records.push({id:rid,date:ds,timestamp:st.t||Date.now(),type:'up',itemId:'ck_reward',name:'打卡（历史任务）',category:'打卡',score:p0,note:'历史打卡补记（原任务已删除）'});
         ad.totalPoints+=p0;changed=true;reAdd++;continue;
       }
       if(st.mk!=null){ // 补卡状态：自愈补的是半分补卡流水（ckmk_），不按全分
@@ -654,7 +673,8 @@ function ckReconcileAwards(){ // 自愈：打卡状态已确认加分、但账�
         continue;
       }
       var pts=t.pt||CK_PT;
-      ad.records.push({id:rid,date:st.dd||ds,timestamp:st.t||Date.now(),type:'up',itemId:'ck_reward',name:t.name+'（打卡）',category:'打卡',score:pts,note:'每日打卡·家长确认'});
+      var rd2=(st.dd&&ckKeyFor(st.dd,t)===ds)?st.dd:ds; /* 与 ckAward 同口径：补做记任务所属日，周末任务记实际完成日 */
+      ad.records.push({id:rid,date:rd2,timestamp:st.t||Date.now(),type:'up',itemId:'ck_reward',name:t.name+'（打卡）',category:'打卡',score:pts,note:'每日打卡·家长确认'});
       ad.totalPoints+=pts;changed=true;reAdd++;
     }
     if(day._mbonus&&day._mbonus.r){ // 必打卡档自愈
@@ -798,6 +818,8 @@ function ckShow(){
   if(rb>0)toast('已回滚 '+rb+' 条因修改任务产生的历史误扣','ok');
   var rv=ckRevokeEarlyPenalties(); /* 未满 48 小时就扣的（旧版本遗留）：撤销并按规则重算 */
   if(rv>0)toast('已撤销 '+rv+' 条提前扣分（任务日结束后未满 48 小时）','ok');
+  var fd=ckFixAwardDates(); /* 历史遗留：补做昨天/前天的任务，积分曾被记到确认当天，这里归回任务所属日 */
+  if(fd>0)toast('已把 '+fd+' 条打卡积分归到任务当天日期','ok');
   var tasks=ckTasksFor(ckDate),b=ckBucket();
   var syncHtml='';
   if(!getSyncToken())syncHtml='<span class="ck-sync err" onclick="ckTokOpen()" title="点击配置同步令牌">同步未开启，点击配置令牌</span>';

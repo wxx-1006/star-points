@@ -139,9 +139,12 @@ test('系统流水不可删除（补卡/奖励），必打卡扣分可以删除'
 /* ===== 必打卡扣分可删除（误扣/手动豁免）===== */
 
 function seedPenalty(w, ds, score = -5) {
-  /* 配置日设为今天：冻结历史日期，避免结算把过去 7 天整片补扣，聚焦"删除这一条" */
+  /* 隔离：只用一个「恰好出现在 ds 那天」的月度任务（配置设 30 天前）。
+     这样过去 7 天的自动结算扫描不会把其它日子整片补扣，也不会撞上「改配置误扣回滚」（ds 在配置日之后） */
+  const day = Number(ds.slice(8));
+  const tasks = [{ id: '6', name: '必打卡任务', subj: 'other', must: 1, pt: 5, recur: { type: 'monthly', days: [day] } }];
   const cfg = w.ckBucket();
-  cfg._cfg = { tasks: TASKS, t: Date.now() };
+  cfg._cfg = { tasks, t: Date.now() - 30 * 86400000 };
   w.ckSaveBucket(cfg);
   w.ad.records.push({
     id: 'ckm_' + ds + '_6', date: ds, timestamp: Date.now(), type: 'down',
@@ -733,7 +736,7 @@ test('宽限期：昨天任务家长确认完成，得全分（不按补卡半�
   const rec = w.ad.records.find((r) => r.id === 'ck_' + dsY + '_6');
   assert.ok(rec, '应写全分打卡流水');
   assert.equal(rec.score, 5, '得分与当天一致（5 分，不是一半）');
-  assert.ok(rec.date === dsY || rec.date === w.today(), '流水记在实际完成日（今天确认即今天）');
+  assert.equal(rec.date, dsY, '流水必须记在任务所属日（昨天），不能算到今天');
 });
 
 test('宽限期：昨天任务孩子可申请完成（状态待家长确认）', async () => {
@@ -894,4 +897,82 @@ test('扣分冲抵：宽限期内渲染不显示「已扣」，避免误以为�
   const html = w.document.getElementById('ckList').innerHTML;
   assert.ok(!html.includes('已扣'), '宽限期内不显示已扣标签');
   assert.ok(html.includes('+5分'), '显示正常分值');
+});
+
+/* ===== 流水日期：补做昨天/前天的任务，积分算在任务所属日，不算到今天 ===== */
+
+test('补做昨天任务：积分记在昨天，今天不多出一笔', async () => {
+  const w = await setup();
+  const dsY = w.ckAddDays(w.today(), -1);
+  w.ckPullAt = Date.now();
+  w.ckDate = dsY;
+  w.ckConfirm(dsY, '6');
+  const rec = w.ad.records.find((r) => r.id === 'ck_' + dsY + '_6');
+  assert.equal(rec.date, dsY, '打卡流水日期=任务所属日');
+  assert.equal(w.ad.records.filter((r) => r.date === w.today() && r.itemId === 'ck_reward').length, 0, '今天的账里不应出现补做积分');
+});
+
+test('补做前天任务：积分记在前天（连带奖励也记当天）', async () => {
+  const w = await setup();
+  const dsP = w.ckAddDays(w.today(), -2);
+  w.ckPullAt = Date.now();
+  w.ckDate = dsP;
+  w.ckConfirm(dsP, '6');
+  const rec = w.ad.records.find((r) => r.id === 'ck_' + dsP + '_6');
+  assert.equal(rec.date, dsP, '打卡流水日期=前天');
+  const mb = w.ad.records.find((r) => r.id === 'ckmb_' + dsP);
+  assert.ok(mb && mb.date === dsP, '必打卡档 +10 也记在前天');
+  const db = w.ad.records.find((r) => r.id === 'ckb_' + dsP);
+  assert.ok(db && db.date === dsP, '全勤档 +20 也记在前天');
+});
+
+test('自愈：历史上记在确认当天的补做积分，被归回任务所属日（分数不变）', async () => {
+  const w = await setup();
+  const dsY = w.ckAddDays(w.today(), -1);
+  w.ad.records.push({
+    id: 'ck_' + dsY + '_6', date: w.today(), timestamp: Date.now(), type: 'up',
+    itemId: 'ck_reward', name: '必打卡任务（打卡）', category: '打卡', score: 5
+  });
+  w.ad.totalPoints = 5;
+  const n = w.ckFixAwardDates();
+  assert.equal(n, 1, '应修正 1 条');
+  const rec = w.ad.records.find((r) => r.id === 'ck_' + dsY + '_6');
+  assert.equal(rec.date, dsY, '日期已归回昨天');
+  assert.equal(rec.score, 5, '分数不变');
+  assert.equal(w.ad.totalPoints, 5, '总分不变');
+  assert.equal(w.ckFixAwardDates(), 0, '幂等：再跑不改动');
+});
+
+test('自愈：非打卡流水（手动记录/补卡）日期不受影响', async () => {
+  const w = await setup();
+  w.ad.records.push({ id: 'r1', date: w.today(), timestamp: Date.now(), type: 'up', category: '学习', score: 3, name: '阅读' });
+  w.ad.records.push({ id: 'ckmk_' + w.today() + '_6', date: w.today(), timestamp: Date.now(), type: 'up', itemId: 'ck_makeup', category: '打卡', score: 2, name: '补卡' });
+  assert.equal(w.ckFixAwardDates(), 0);
+  assert.equal(w.ad.records[0].date, w.today());
+});
+
+test('周末任务：周日完成记周日（同一周末），周末外补做才归周六', async () => {
+  const w = await setup();
+  const sat = w.ckAddDays(w.today(), -6);
+  const sun = w.ckAddDays(w.today(), -5);
+  const b = w.ckBucket();
+  b._cfg = { tasks: [{ id: 'w1', name: '周末阅读', subj: 'chinese', must: 0, pt: 5, recur: { type: 'weekend' } }], t: Date.now() - 30 * 86400000 };
+  b[sat] = { w1: { c: 1, d: 1, r: 0, dd: sun, t: Date.now() } };
+  w.ckSaveBucket(b);
+
+  w.ckAward(sat, 'w1');
+  const rec = w.ad.records.find((r) => r.id === 'ck_' + sat + '_w1');
+  assert.equal(rec.date, sun, '周日完成的周末任务记周日');
+});
+
+test('周末任务：周末之外才补做（如周一确认），归到周六锚点', async () => {
+  const w = await setup();
+  const sat = w.ckAddDays(w.today(), -6);
+  const b = w.ckBucket();
+  b._cfg = { tasks: [{ id: 'w1', name: '周末阅读', subj: 'chinese', must: 0, pt: 5, recur: { type: 'weekend' } }], t: Date.now() - 30 * 86400000 };
+  b[sat] = { w1: { c: 1, d: 1, r: 0, dd: w.today(), t: Date.now() } }; /* dd=今天（周一/周五都算周末外） */
+  w.ckSaveBucket(b);
+  w.ckAward(sat, 'w1');
+  const rec = w.ad.records.find((r) => r.id === 'ck_' + sat + '_w1');
+  assert.equal(rec.date, sat, '不在同一周末内 → 记周六锚点');
 });
