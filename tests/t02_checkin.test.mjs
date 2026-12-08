@@ -1080,3 +1080,30 @@ test('孩子端盲盒兑现后，孩子端不再显示可抽按钮', async () =>
   assert.ok(html.includes('已抽过'), '已抽过状态');
   assert.ok(!html.includes('抽全勤盲盒'), '不再显示抽取按钮');
 });
+
+/* ===== 指定任务的历史扣分清理 ===== */
+
+test('按名称清除扣分：只删「S级默写」的扣分，加回总分并写墓碑（幂等）', async () => {
+  const w = await setup();
+  w.ad.records.push({ id: 'ckm_2026-12-05_6', date: '2026-12-05', timestamp: Date.now(), type: 'down', itemId: 'ck_must', name: 'S级默写（必打卡未完成）', category: '打卡', score: -5 });
+  w.ad.records.push({ id: 'ckm_2026-12-04_7', date: '2026-12-04', timestamp: Date.now(), type: 'down', itemId: 'ck_must', name: '数学口算（必打卡未完成）', category: '打卡', score: -5 });
+  w.ad.totalPoints = -10;
+
+  const n = w.ckPurgePenaltiesByName('S级默写');
+  assert.equal(n, 1, '只删 S级默写那一条');
+  assert.equal(w.ad.records.length, 1, '其他扣分保留');
+  assert.equal(w.ad.totalPoints, -5, '总分加回 5 分');
+  assert.ok(w.ad.del['r:ckm_2026-12-05_6'], '写墓碑防云端复活');
+  assert.equal(w.ckPurgePenaltiesByName('S级默写'), 0, '幂等');
+});
+
+test('孩子端整页刷新：商城总积分跟随最新数据（不再停在打开那一刻）', async () => {
+  const w = await setup('kid');
+  w.ad.totalPoints = 42;
+  w.renderAll(w.ad);
+  const el = w.document.getElementById('kShopPts');
+  assert.equal(el.textContent, '42');
+  w.ad.totalPoints = 37;
+  w.renderAll(w.ad);
+  assert.equal(el.textContent, '37', '刷新后与云端一致');
+});
