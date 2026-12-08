@@ -710,6 +710,22 @@ function ckShift(n){ // 日视图 ±1 天；最多查看今天起 7 天内
   if(ds>ckAddDays(today(),7))return;
   ckDate=ds;ckShow();
 }
+function ckCleanRollbackTombstones(){ // 一次性清洗：旧版 ckRollbackWrongPenalties 把「改配置后写下的扣分」当误扣删掉并写了墓碑，
+  /* 导致这些日子永远不会再扣分。这里删掉这类墓碑（家长手动删过的带 x 豁免标记，保留），让结算按 24 点规则重新判定 */
+  if(sessionRole!=='parent'||!ad||!ad.del)return 0;
+  var b=ckBucket(),n=0,k;
+  for(k in ad.del){
+    if(String(k).indexOf('r:ckm_')!==0)continue;
+    var mt=/^r:ckm_(\d{4}-\d{2}-\d{2})_(.+)$/.exec(String(k));
+    if(!mt)continue;
+    var ds=mt[1],id=mt[2],t=ckTaskById(id),kk=t?ckKeyFor(ds,t):ds;
+    var st=(b[kk]&&b[kk][id])||(b[ds]&&b[ds][id])||{};
+    if(st.d||st.x)continue; /* 已完成（撤销扣分留的墓碑）/ 家长手动删除过（豁免）→ 都保留 */
+    delete ad.del[k];n++;
+  }
+  if(n)sd(ad);
+  return n;
+}
 function ckMustSweep(now){ // 必打卡结算：任务日 24 点后（次日 00:00）仍未完成即扣分；周末任务(两天共用)在周日 24 点后扣；补做后由 ckClearPenalty 冲抵；now 供测试注入
   now=now||new Date();
   if(!currentUser)return;
@@ -775,6 +791,7 @@ function ckMustSweep(now){ // 必打卡结算：任务日 24 点后（次日 00:
 function ckShow(){
   var host=document.getElementById('ckList');
   if(!host||!currentUser)return;
+  ckCleanRollbackTombstones(); /* 先清掉旧版误写的扣分墓碑，再走结算 */
   if(ckDate>ckAddDays(today(),7))ckDate=ckAddDays(today(),7);
   /* 结算时序：必须先拉云端合并孩子端的申请/完成状态，再跑超时重置与必打卡结算——
      否则本地缺刚提交的 c/d 状态会误扣（修复"明明打卡了还被扣分"）。

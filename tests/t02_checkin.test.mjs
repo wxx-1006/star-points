@@ -1013,3 +1013,25 @@ test('同步推送并发：忙中再调用复用同一个 Promise，不返回假
   assert.equal(await p2, true, '真实结果应为成功');
   assert.equal(w.localStorage.getItem('sp_ck_sync_pending'), null, '成功后清除待推标记');
 });
+
+test('清洗旧版误写墓碑：无豁免标记的 ckm 墓碑被删除后可重新结算，家长手动删过的保留', async () => {
+  const w = await setup();
+  const dsAuto = w.ckAddDays(w.today(), -4); /* 被旧版「误扣回滚」误删的日子 */
+  const dsManual = w.ckAddDays(w.today(), -5); /* 家长手动删除过（有 x 豁免） */
+  const b = w.ckBucket();
+  b[dsAuto] = b[dsAuto] || {};
+  b[dsAuto]['6'] = { c: 0, d: 0, r: 0, m: 0, t: Date.now() };
+  b[dsManual] = b[dsManual] || {};
+  b[dsManual]['6'] = { c: 0, d: 0, r: 0, m: 0, x: 1, t: Date.now() };
+  w.ckSaveBucket(b);
+  w.ad.del = { ['r:ckm_' + dsAuto + '_6']: Date.now(), ['r:ckm_' + dsManual + '_6']: Date.now() };
+
+  const n = w.ckCleanRollbackTombstones();
+  assert.equal(n, 1, '只清掉没有豁免标记的那条');
+  assert.equal(w.ad.del['r:ckm_' + dsAuto + '_6'], undefined, '误写墓碑已删除');
+  assert.ok(w.ad.del['r:ckm_' + dsManual + '_6'], '手动删除的豁免墓碑保留');
+
+  w.ckMustSweep(new Date(w.today() + 'T00:30:00'));
+  assert.equal((w.ckBucket()[dsAuto] || {})['6'].m, 1, '清掉墓碑后按 24 点规则重新扣分');
+  assert.notEqual((w.ckBucket()[dsManual] || {})['6'].m, 1, '手动豁免的日子仍不扣');
+});
