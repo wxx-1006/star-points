@@ -852,14 +852,7 @@ function ckMustSweep(now){ // 必打卡结算：任务日 24 点后（次日 00:
 function ckShow(){
   var host=document.getElementById('ckList');
   if(!host||!currentUser)return;
-  var rolledBack=ckRollbackBulkPenalties(); /* 回滚 v1.5.0 误补扣的历史（今天之前）：撤销扣分、加回总分并永久豁免 */
-  var purged=ckPurgePenaltiesByName('S级默写'); /* 用户指定：清掉「S级默写」的全部扣分 */
-  if(rolledBack>0||purged>0){
-    var msg=[];
-    if(rolledBack>0)msg.push('撤销 '+rolledBack+' 条历史补扣');
-    if(purged>0)msg.push('删除 '+purged+' 条「S级默写」扣分');
-    toast(msg.join('，')+'，总分已加回','ok');
-  }
+  /* 不再在这里自动改动历史账本：清理类操作一律由服务端/显式操作完成（见 CHANGELOG v1.5.3） */
   if(ckDate>ckAddDays(today(),7))ckDate=ckAddDays(today(),7);
   /* 结算时序：必须先拉云端合并孩子端的申请/完成状态，再跑超时重置与必打卡结算——
      否则本地缺刚提交的 c/d 状态会误扣（修复"明明打卡了还被扣分"）。
@@ -1071,6 +1064,11 @@ function ckTokSave(){
     if(pEl&&pEl.value.trim())doLogin();else checkLoginPhone();
     return;
   }
-  ckPullAt=0;ckShow();
-  toast('令牌已保存，正在同步打卡状态…','ok');
+  ckPullAt=0;
+  if(typeof syncPull==='function'){
+    toast('令牌已保存，正在同步数据…','ok');
+    syncPull(currentUser).then(function(d){if(d&&sessionRole){ad=d;renderAll(d)}});
+    if(curTab==='checkin')ckShow();
+  }else{ckShow()}
+  if(typeof updateSyncUI==='function')updateSyncUI();
 }

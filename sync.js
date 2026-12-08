@@ -312,6 +312,11 @@ function syncPush(data){
             :(res.code===403||res.code===404)?'token 权限不足：请检查是否勾选了 star-points-data 仓库且 Contents 为 Read and write'
             :(res.code?'同步失败（HTTP '+res.code+'），本地数据不受影响':'网络异常，同步失败，本地数据不受影响');
       markPendingSync();
+      /* 静默分叉是万恶之源：写不上去必须当场告诉用户，否则一端改了、另一端永远看不到，还会被当成「功能坏了」 */
+      if(!window.__syncErrAt||Date.now()-window.__syncErrAt>60000){
+        window.__syncErrAt=Date.now();
+        toast('数据没能保存到云端：'+syncErr+'（本机已保存，修好后会自动重试）','err');
+      }
     }
     updateSyncUI();
   });
@@ -328,6 +333,23 @@ function updateSyncUI(){
   el.className=c;
   renderSyncSettings();
   ckBlindPoolRender();
+  updateKidSyncBar();
+}
+function updateKidSyncBar(){ /* 孩子端没有设置页：同步断了必须显性告知，否则会一直显示旧缓存、被当成「双端不一致」 */
+  var bar=document.getElementById('kidSyncBar');
+  if(!bar)return;
+  if(sessionRole!=='kid'){bar.style.display='none';return}
+  var txt='';
+  if(syncStatus==='off')txt='未连接云端 · 当前是本机缓存，点这里填令牌';
+  else if(syncStatus==='error')txt='云端同步失败 · 分数可能是旧的，点这里处理';
+  else if(syncStatus==='empty')txt='云端还没有数据 · 点这里检查令牌';
+  if(!txt){bar.style.display='none';return}
+  bar.style.display='block';
+  bar.textContent=txt;
+  bar.onclick=function(){
+    if(syncStatus==='error'&&syncErr)toast(syncErr,'err');
+    if(typeof ckTokOpen==='function')ckTokOpen();
+  };
 }
 // ===== 设置页「云端同步」区块 =====
 function renderSyncSettings(){
