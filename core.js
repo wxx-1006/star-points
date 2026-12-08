@@ -50,6 +50,16 @@ function sd(d){if(sessionRole==='kid')return;var phone=currentUser;if(!phone)ret
   if(d.exchanges)d.exchanges=d.exchanges.filter(function(e){return !(e&&e.id&&del['e:'+e.id])});
   d.totalPoints=rdSumScore(d); // 每次保存按流水重算总分：消除增量加减/重复补记导致的总分漂移
   dataVersion++;try{localStorage.setItem(userKey(phone),JSON.stringify(d))}catch(e){};syncPush(d)}
+/* 孩子端专用保存：孩子端整体只读（sd 有 role 守卫，绝不让孩子端改账本），
+   但「孩子自己抽中的盲盒」必须当场落本机并上云，否则要等家长端打开 App 才兑现，
+   家长端和孩子端就会差这几分（2026-12-08 实测：家长端 277、孩子端 272）。
+   这里只做落盘+重算总分，推送由调用方显式用 syncPush(d,true) 发起。 */
+function sdKid(d){var phone=currentUser;if(!d||!phone)return;
+  d.totalPoints=rdSumScore(d);
+  dataVersion++;
+  try{localStorage.setItem(userKey(phone),JSON.stringify(d))}catch(e){}
+  markPendingSync();
+}
 function migrateOldData(phone){try{var old=localStorage.getItem(SK);if(old&&phone){var parsed=JSON.parse(old);if(parsed.records&&parsed.records.length>0){localStorage.setItem(userKey(phone),JSON.stringify(parsed));toast('已迁移历史数据')}}}catch(e){}}
 
 // ===== 家长 PIN 与角色（新增能力，不动现有字段/键） =====

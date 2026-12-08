@@ -22,7 +22,10 @@ export async function loadIndex(opts = {}) {
   let html = readFileSync(INDEX_PATH, 'utf8');
   for (const f of INLINE_FILES) {
     const code = readFileSync(path.join(ROOT, f), 'utf8');
-    html = html.replace(`<script src="${f}"></script>`, () => `<script>\n${code}\n</script>`);
+    /* index.html 里的 src 带 ?v= 版本号（破 Pages 缓存），这里按"文件名 + 可选版本号"匹配 */
+    const re = new RegExp(`<script src="${f}(\\?[^"]*)?"></script>`);
+    if (!re.test(html)) throw new Error(`index.html 缺少 <script src="${f}">，测试无法内联`);
+    html = html.replace(re, () => `<script>\n${code}\n</script>`);
   }
   const dom = new JSDOM(html, {
     url: opts.url || 'https://star.test/',

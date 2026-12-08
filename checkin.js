@@ -246,7 +246,7 @@ function ckBlindboxHtml(){
   var w=ckWeekTag();
   if(ckBlindIsThisWeek()){
     var bmx=ckBucket()._blind,pend=sessionRole==='kid'&&bmx&&bmx.pts>0&&(ad?!ad.ckBlindAt:true);
-    return '<div class="sync-hint" style="margin:10px 16px 0">🎁 上周全勤，盲盒已抽过啦'+(pend?'（已抽到 +'+bmx.pts+' 分，等家长端联网到账）':'')+'</div>';
+    return '<div class="sync-hint" style="margin:10px 16px 0">🎁 上周全勤，盲盒已抽过啦'+(pend?'（抽到 '+bmx.pts+' 分）':'')+'</div>';
   }
   return '<div style="margin:10px 16px 0"><button class="bn bn-p" style="height:42px;width:100%" onclick="ckBlindboxOpen()">🎁 抽全勤盲盒（上周全勤）</button></div>'; /* 家长端和孩子端都能自己抽 */
 }
@@ -322,7 +322,17 @@ function ckBlindAwarded(w){ /* 本周盲盒是否已入账：按 id 前缀 + ite
   }
   return false;
 }
-function ckBlindboxOpen(){ // 抽盲盒：家长端直接写账本；孩子端写打卡桶标记（孩子端不写账本），家长端加载时自动兑现成积分
+function ckKidHasPendingAward(){ /* 孩子端：本机还有"自己抽中的盲盒流水"没推上去（推送失败时用于自动补推） */
+  if(sessionRole!=='kid'||!ad||!ad.records)return false;
+  var bm=ckBucket()._blind;
+  if(!bm||typeof bm.pts!=='number'||!bm.at)return false;
+  var rid='ckb_'+(bm.week||ckWeekTagOf(new Date(bm.at)))+'_'+bm.at;
+  for(var i=0;i<ad.records.length;i++){
+    if(ad.records[i]&&ad.records[i].id===rid)return true;
+  }
+  return false;
+}
+function ckBlindboxOpen(){ // 抽盲盒：家长端直接写账本；孩子端当场写账本并上云（_blind 仅作兜底标记）
   if(!sessionRole||!currentUser){toast('请先登录','err');return}
   if(!ckLastWeekFull()){toast('上周未全勤，暂无盲盒','err');return}
   if(ckBlindIsThisWeek()){toast('本周盲盒已抽过','err');return}
@@ -333,8 +343,9 @@ function ckBlindboxOpen(){ // 抽盲盒：家长端直接写账本；孩子端�
   var nm=pick.n||('+'+pts+' 分');
   var now=Date.now();
   if(sessionRole==='kid'){
-    /* 孩子端数据不落账本：把抽取结果写进打卡桶（会同步），家长端进打卡页时自动兑现积分 */
-    if(!getSyncToken()){ /* 无同步令牌：_blind 上不了云，家长端永远拿不到 → 明确阻止，绝不假成功 */
+    /* 孩子端抽中后【当场入账】：写打卡桶 _blind（兼容旧版/兜底）+ 直接写账本流水并上云。
+       之前只写 _blind、等家长端打开才兑现 → 家长端一打开就是 +分，孩子端还是旧分数，双端必然差这几分。 */
+    if(!getSyncToken()){ /* 无同步令牌：结果上不了云 → 明确阻止，绝不假成功 */
       toast('本设备未配置同步令牌，抽盲盒结果无法同步给家长','err');
       ckTokOpen();
       return;
@@ -342,15 +353,29 @@ function ckBlindboxOpen(){ // 抽盲盒：家长端直接写账本；孩子端�
     var b=ckBucket();
     b._blind={week:w,name:nm,pts:pts,at:now};
     ckSaveBucket(b);
+    var ridK='ckb_'+w+'_'+now; /* 与家长端兑现用同一个 id（含时间戳）：两端合并按 id 去重，绝不会重复给分 */
+    var led=ad||ld();
+    led.records=led.records||[];
+    var hasK=false;
+    for(var ki=0;ki<led.records.length;ki++){if(led.records[ki]&&led.records[ki].id===ridK){hasK=true;break}}
+    if(!hasK){
+      led.records.push({id:ridK,date:today(),timestamp:now,type:'up',itemId:'ck_blindbox',name:nm,category:'打卡',score:pts,note:'上周全勤盲盒（孩子端自己抽中）'});
+    }
+    led.ckBlindWeek=w;
+    led.ckBlindAt=now;
+    ad=led;
+    sdKid(led);          /* 孩子端专用保存：落本机 + 重算总分（不走 sd 的只读守卫） */
     markCkPending();
-    ckShow(); /* 孩子端不写账本无需 render()；且孩子端 ad 可能尚未加载，调 render() 会因 ad.totalPoints 抛错导致界面不刷新 */
-    ckSyncPush().then(function(ok){ /* 立即上云，按真实结果反馈（防抖窗口内关 App 会丢标记） */
+    try{renderAll(ad)}catch(e){}
+    ckShow();            /* 立即刷新：这一屏就能看到自己的分数变了 */
+    ckSyncPush();        /* 打卡桶 _blind 走打卡通道（自带 60 秒重试，家长端兜底兑现用） */
+    syncPush(led,true).then(function(ok){ /* 账本通道：成功即双端都能拉到；失败保持待推标记，下次拉取/联网自动补推 */
       if(!ok){
-        toast('抽盲盒同步失败：'+(ckSyncErr||'网络异常')+'（结果已存本机，会自动重试）','err');
-        if(/HTTP (401|403)/.test(ckSyncErr))ckTokOpen(); /* 令牌无效/无权限：直接引导重填，否则永远推不上去 */
+        toast('抽到「'+nm+'」！但同步失败：'+(syncErr||'网络异常')+'（本机已到账，会自动重试）','err');
+        if(/HTTP (401|403)/.test(syncErr))ckTokOpen();
         return;
       }
-      toast('🎁 抽到「'+nm+'」！已同步，家长端打开后到账','ok');
+      toast('🎁 抽到「'+nm+'」！已到账 +'+pts+' 分','ok');
       ckConfirmBlindLater(pts,now); /* 后台静默复核：只用于补推，不再用它否定已经成功的推送 */
     });
     return;
@@ -468,7 +493,7 @@ function ckSyncPush(){ // 返回 Promise<boolean>：推成功 true；无 token/�
 function ckSyncPull(cb){ // 进打卡页拉取：合并云端申请/完成状态后刷新；cb=合并完成后的回调（必打卡结算挂在此处，避免本地缺孩子端申请状态被误扣）
   if(!currentUser)return;
   if(!getSyncToken()){if(cb)cb();return} // 未配置同步：本地即全部真相，立即回调
-  fetch(GH_CK_API,{headers:{'Authorization':'token '+getSyncToken()}})
+  fetch(GH_CK_API+'?t='+Date.now(),{cache:'no-store',headers:{'Authorization':'token '+getSyncToken()}})
     .then(function(r){
       if(!r.ok){ckSyncErr='拉取失败（HTTP '+r.status+'）';if(cb)cb();if(hasCkPending())ckSyncPush();else if(curTab==='checkin')ckShow();return}
       return r.json().then(function(meta){
@@ -686,9 +711,11 @@ function ckReconcileAwards(){ // 自愈：打卡状态已确认加分、但账�
   /* —— 兑现孩子端自己抽的盲盒：孩子端只写打卡桶 _blind，家长端在这里补写账本流水（幂等）—— */
   var bm=b._blind;
   if(bm&&typeof bm.pts==='number'&&bm.pts>0){ /* 旧版合并 bug 会把 _blind 写成任务状态对象，必须挡掉 */
-    var bwk=ckWeekTag(); /* 周码以家长端为准：孩子设备时钟/周码算错也不会落到别的周，更不会因 id 撞上周记录而漏兑现 */
+    /* 周码由抽取时间戳推出：孩子端自己入账用的是同一个 at，两端算出的 id 必然一致
+       （孩子设备周码/时钟算错也不会落错周，更不会因为 id 不同而重复给分） */
+    var bwk=bm.at?ckWeekTagOf(new Date(bm.at)):ckWeekTag();
     var bat=bm.at||Date.now();
-    if(!ckBlindAwarded(bwk)){
+    if(!ckBlindAwarded(bwk)&&!(bm.week&&ckBlindAwarded(bm.week))){
       ad.records.push({id:'ckb_'+bwk+'_'+bat,date:today(),timestamp:bat,type:'up',itemId:'ck_blindbox',name:bm.name||('+'+bm.pts+' 分'),category:'打卡',score:bm.pts,note:'上周全勤盲盒（孩子端抽中，家长端兑现）'});
       ad.totalPoints+=bm.pts;changed=true;reAdd++;
     }

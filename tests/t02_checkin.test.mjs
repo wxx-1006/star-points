@@ -554,7 +554,7 @@ test('盲盒：上周日抽过，本周一应判定为「本周未抽」可再�
   w.Date = RealDate;
 });
 
-test('孩子端可自行抽盲盒：结果显示、写入打卡桶、不直接写账本', async () => {
+test('孩子端可自行抽盲盒：当场入账（写打卡桶 + 写一条账本流水），不等家长端兑现', async () => {
   const w = await setup('kid');
   /* 构造上周全勤 */
   const b = w.ckBucket();
@@ -570,15 +570,52 @@ test('孩子端可自行抽盲盒：结果显示、写入打卡桶、不直接�
   const before = w.ad.records.length;
   w.ckBlindboxOpen();
   const after = JSON.parse(w.localStorage.getItem('sp_ck__' + PHONE));
-  assert.ok(after._blind, '抽取结果写入打卡桶');
+  assert.ok(after._blind, '抽取结果写入打卡桶（家长端兜底兑现用）');
   assert.equal(after._blind.pts, 15, '记录随机到的分值');
   assert.equal(after._blind.name, '专属奖励');
-  assert.equal(w.ad.records.length, before, '孩子端不直接写账本流水');
+
+  /* 关键：孩子端当场写账本，否则家长端一打开就是 +15、孩子端还是旧分数（双端差分的根因） */
+  const added = w.ad.records.slice(before);
+  assert.equal(added.length, 1, '孩子端当场写一条账本流水');
+  assert.equal(added[0].itemId, 'ck_blindbox');
+  assert.equal(added[0].score, 15);
+  assert.equal(added[0].id, 'ckb_' + after._blind.week + '_' + after._blind.at, 'id 带时间戳且与 _blind.at 一致（两端 id 相同→合并不重复给分）');
+  assert.equal(w.ad.totalPoints, 15, '本机总分立即到账');
   assert.equal(w.ckBlindIsThisWeek(), true, '本周已抽，不能重复抽');
+  /* 再抽一次：应被拦下，不会写第二条 */
+  w.ckBlindboxOpen();
+  assert.equal(w.ad.records.filter((r) => r.itemId === 'ck_blindbox').length, 1, '重复抽不产生第二条流水');
+  assert.equal(w.ad.totalPoints, 15, '总分不重复累加');
   /* 孩子端也能看到抽盲盒按钮/已抽提示，而不是「让家长帮你抽」 */
   w.ckShow();
   const html = w.document.getElementById('ckList').innerHTML;
   assert.ok(!html.includes('让家长帮你抽'), '不再提示家长代抽');
+});
+
+test('孩子端已入账 + 家长端兜底兑现：同一笔只算一次（id 相同，合并不重复给分）', async () => {
+  const w = await setup('kid');
+  const b = w.ckBucket();
+  const now = Date.now();
+  b._blind = { week: w.ckWeekTag(), name: '+5 分', pts: 5, at: now };
+  w.ckSaveBucket(b);
+  const rid = 'ckb_' + b._blind.week + '_' + now;
+  w.ad.records.push({ id: rid, date: w.today(), timestamp: now, type: 'up', itemId: 'ck_blindbox', name: '+5 分', category: '打卡', score: 5 });
+  w.ad.ckBlindWeek = b._blind.week;
+  w.ad.ckBlindAt = now;
+  w.ad.totalPoints = 5;
+
+  /* 家长端拿到打卡桶后兜底兑现：应认出来已入账，不再加一条 */
+  w.ckReconcileAwards();
+  assert.equal(w.ad.records.filter((r) => r.itemId === 'ck_blindbox').length, 1, '不重复写流水');
+  assert.equal(w.ad.totalPoints, 5, '不重复加分');
+
+  /* 两端各自入账后合并（例如孩子端推送成功前家长端也兑现了）：id 相同 → 合并后仍只有一条 */
+  const other = mkAd();
+  other.records = [{ id: rid, date: w.today(), timestamp: now, type: 'up', itemId: 'ck_blindbox', name: '+5 分', category: '打卡', score: 5 }];
+  other.totalPoints = 5;
+  const merged = w.mergeAccountData(w.ad, other).data;
+  assert.equal(merged.records.filter((r) => r.itemId === 'ck_blindbox').length, 1, '合并后仍只有一条');
+  assert.equal(merged.totalPoints, 5, '总分一致');
 });
 
 test('家长端自动兑现孩子抽的盲盒：补写账本流水且幂等', async () => {

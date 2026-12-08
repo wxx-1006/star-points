@@ -12,12 +12,13 @@ var SYNC_PENDING_KEY='sp_sync_pending';
 function markPendingSync(){try{localStorage.setItem(SYNC_PENDING_KEY,'1')}catch(e){}}
 function clearPendingSync(){try{localStorage.removeItem(SYNC_PENDING_KEY)}catch(e){}}
 function hasPendingSync(){try{return localStorage.getItem(SYNC_PENDING_KEY)==='1'}catch(e){return false}}
-// 补推当前账号数据：仅在家长端、账本就绪、已配置 token 时执行（各守卫不满足时静默跳过）
+// 补推当前账号数据：家长端直接补推；孩子端只在有"孩子自己抽中的盲盒"待推时补推（只推不推别人的改动）
 function retryPendingSync(){
   if(!hasPendingSync())return;
-  if(!currentUser||sessionRole!=='parent'||!ad)return;
+  if(!currentUser||!ad)return;
   if(!getSyncToken())return;
-  syncPush(ad);
+  if(sessionRole==='parent'){syncPush(ad);return}
+  if(sessionRole==='kid'&&typeof ckKidHasPendingAward==='function'&&ckKidHasPendingAward())syncPush(ad,true);
 }
 // 网络恢复即补推
 window.addEventListener('online',function(){retryPendingSync()});
@@ -157,7 +158,12 @@ function ghPutBody(msg,contentB64,sha){ // GitHub Contents API：更新已有文
      syncChannelPull           —— 通用拉取：GET → 合并 → 交业务落盘
    业务只需提供 merge(localAll, remoteAll) → { all, merged } 与文案。 */
 function ghApiGet(api){
-  return fetch(api,{headers:{'Authorization':'token '+getSyncToken()}})
+  /* cache:'no-store' 必须带：GitHub Contents API 返回 cache-control: private, max-age=60，
+     浏览器会在这 60 秒内直接拿本机缓存、根本不发请求 —— 家长端刚推完，孩子端 30 秒轮询仍读旧快照，
+     表现就是「一端已经加了分，另一端死活看不到」（2026-12-08 盲盒 +5 分不同步的真因之一）。
+     带 ?t= 上时间戳再兜一层：避免任何中间层/CDN 命中同一 URL 的缓存。 */
+  var url=api+(api.indexOf('?')<0?'?':'&')+'t='+Date.now();
+  return fetch(url,{cache:'no-store',headers:{'Authorization':'token '+getSyncToken()}})
     .then(function(r){
       if(r.status===404)return {sha:'',obj:null,notFound:true}; /* 文件尚未创建 */
       if(!r.ok){
@@ -222,7 +228,7 @@ function syncPull(phone){
   }
   syncStatus='loading';syncErr='';
   updateSyncUI();
-  return fetch(GH_API,{headers:{'Authorization':'token '+token}})
+  return fetch(GH_API+'?t='+Date.now(),{cache:'no-store',headers:{'Authorization':'token '+token}})
     .then(function(r){
       if(r.status===401){ // token 无效
         syncStatus='error';syncErr='token 无效或无权限，请到设置页重新填写';
@@ -276,18 +282,20 @@ function syncPull(phone){
       return ld();
     });
 }
-function syncPush(data){
-  if(sessionRole==='kid')return; // 孩子端只拉不推：任何路径都不会触发写云端
-  if(!currentUser)return;
+/* allowKid=true：只给「孩子自己抽中盲盒」这一条链路开的口子（见 checkin.js ckBlindboxOpen）。
+   其余任何路径孩子端仍然只拉不推。合并是记录级并集+墓碑+总分重算，孩子端推送不会覆盖家长端任何数据。 */
+function syncPush(data,allowKid){
+  if(sessionRole==='kid'&&!allowKid)return Promise.resolve(false); // 孩子端只拉不推
+  if(!currentUser)return Promise.resolve(false);
   var token=getSyncToken();
   if(!token){ // 未配置：跳过，不报错
     syncStatus='off';syncErr='';
     updateSyncUI();
-    return;
+    return Promise.resolve(false);
   }
   syncStatus='loading';
   updateSyncUI();
-  syncChannelPush({
+  return syncChannelPush({
     api:GH_API, msg:'sync:'+currentUser, maxRetry:3,
     local:function(){return data},
     merge:function(local,remoteAll){
@@ -303,7 +311,7 @@ function syncPush(data){
       syncStatus='synced';syncErr='';clearPendingSync();
       if(res.extra&&res.extra.changed){ // 合并吸收了远端独有数据：回写本地并刷新界面
         try{localStorage.setItem(userKey(currentUser),JSON.stringify(res.merged))}catch(e){}
-        if(ad===data)ad=res.merged;
+        if(ad===data){ad=res.merged;if(sessionRole==='kid'){try{renderAll(ad)}catch(e){}}}
         render();
       }
     }else{
@@ -319,6 +327,7 @@ function syncPush(data){
       }
     }
     updateSyncUI();
+    return !!res.ok;
   });
 }
 // 同步状态合并进用户胶囊：6px 色点（绿=已同步，黄=同步中，红=失败，灰=未配置）
