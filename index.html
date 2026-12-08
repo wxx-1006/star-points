@@ -662,6 +662,13 @@
     checkRequests(); // 家长端登录时检查待审批兑换申请
     maybePinSetup(); // 老账号无 PIN：首次进入家长端补设
     retryPendingSync(); // 上次会话遗留的待推送改动
+    /* 回滚 v1.5.0 误补扣的历史必打卡扣分（今天之前）：不必等打开打卡页，登录就修正 */
+    if(sessionRole==='parent'&&ckRollbackBulkPenalties()>0)renderAll(ad);
+    /* 家长端启动即拉一次打卡渠道并兑现：孩子端抽到的盲盒/打卡状态不用等打开打卡页才到账 */
+    if(sessionRole==='parent'&&getSyncToken()){
+      ckPullAt=Date.now();
+      ckSyncPull(function(){ckReconcileAwards()});
+    }
   });
 })();
 </script>

@@ -244,7 +244,10 @@ function ckBlindIsThisWeek(){ // 本周是否已抽过盲盒：账本时间戳�
 function ckBlindboxHtml(){
   if(!ckLastWeekFull())return '';
   var w=ckWeekTag();
-  if(ckBlindIsThisWeek())return '<div class="sync-hint" style="margin:10px 16px 0">🎁 上周全勤，盲盒已抽过啦</div>';
+  if(ckBlindIsThisWeek()){
+    var bmx=ckBucket()._blind,pend=sessionRole==='kid'&&bmx&&bmx.pts>0&&(ad?!ad.ckBlindAt:true);
+    return '<div class="sync-hint" style="margin:10px 16px 0">🎁 上周全勤，盲盒已抽过啦'+(pend?'（已抽到 +'+bmx.pts+' 分，等家长端联网到账）':'')+'</div>';
+  }
   return '<div style="margin:10px 16px 0"><button class="bn bn-p" style="height:42px;width:100%" onclick="ckBlindboxOpen()">🎁 抽全勤盲盒（上周全勤）</button></div>'; /* 家长端和孩子端都能自己抽 */
 }
 function ckBlindPool(){ // 盲盒奖励池（家长端可在设置页配置；未配置时用默认）
@@ -315,11 +318,24 @@ function ckBlindboxOpen(){ // 抽盲盒：家长端直接写账本；孩子端�
     markCkPending();
     ckShow(); /* 孩子端不写账本无需 render()；且孩子端 ad 可能尚未加载，调 render() 会因 ad.totalPoints 抛错导致界面不刷新 */
     ckSyncPush().then(function(ok){ /* 立即上云，按真实结果反馈（防抖窗口内关 App 会丢标记） */
-      if(ok)toast('🎁 抽到「'+nm+'」！积分会在家长端同步后到账','ok');
-      else{
+      if(!ok){
         toast('抽盲盒同步失败：'+(ckSyncErr||'网络异常')+'（结果已存本机，会自动重试）','err');
         if(/HTTP (401|403)/.test(ckSyncErr))ckTokOpen(); /* 令牌无效/无权限：直接引导重填，否则永远推不上去 */
+        return;
       }
+      /* 回读校验：确认云端真的存下了这次抽取结果，杜绝「提示抽到了、云端却没有」的假成功 */
+      ghApiGet(GH_CK_API).then(function(g){
+        var u=(g&&g.obj&&g.obj[currentUser])||{},rb=u._blind;
+        if(rb&&rb.pts===pts&&(rb.at||0)>=now-2000){
+          toast('🎁 抽到「'+nm+'」！家长端打开后会看到积分','ok');
+        }else{
+          markCkPending();
+          toast('抽取结果没能写进云端，请再点一次（结果已存本机，会自动重试）','err');
+        }
+      }).catch(function(){
+        markCkPending(); /* 回读失败但推送可能已成功：保留待推，下次自动重试（不会重复给分，家长端按周幂等） */
+        toast('🎁 抽到「'+nm+'」！已提交，家长端联网后到账','ok');
+      });
     });
     return;
   }
@@ -346,6 +362,9 @@ function ckKeyFor(ds,t){ // 仅周末任务共用周末状态键（周六为锚�
   return wk?ckStateKey(ds):ds;
 }
 var CK_GRACE_DAYS=2; // 可补做窗口：今天 + 昨天 + 前天都能补做，得分与当天一致；必打卡扣分在任务日 24 点后即扣，补做后自动冲抵
+/* 必打卡扣分生效起点（硬保护）：早于该日期的任务一律不结算、不补扣、不改历史数据。
+   规则/配置再怎么改，也不会回头动这里之前的日子。 */
+var CK_PEN_START='2026-12-08';
 function ckEditable(ds){ return !!ds&&ds>=ckAddDays(today(),-CK_GRACE_DAYS) }
 // —— 状态：{[date]:{[taskId]:{c:孩子已申请,d:家长确认完成,r:已加分,t:最后操作时间}}}（date=状态键，周末任务以周六为锚）——
 var ckDate=today(),ckPullAt=0;
@@ -575,6 +594,7 @@ function ckFixPenaltyTimes(){ /* 自愈：旧版本/提前结算写下的扣分�
     if(!r||String(r.id||'').indexOf('ckm_')!==0)continue;
     var mt=/^ckm_(\d{4}-\d{2}-\d{2})_(.+)$/.exec(String(r.id));
     if(!mt)continue;
+    if(mt[1]<CK_PEN_START)continue; /* 生效起点之前的历史流水不动 */
     var due=ckPenaltyDueAt(mt[1],ckTaskById(mt[2]));
     if(due>Date.now())continue; /* 还没到应扣时点（宽限期内）：本次不动，等过了时点再校正 */
     if(!(r.timestamp<due))continue;
@@ -648,14 +668,15 @@ function ckReconcileAwards(){ // 自愈：打卡状态已确认加分、但账�
   var b=ckBucket(),changed=false,ds,id,reAdd=0,tp0=ad.totalPoints||0;
   /* —— 兑现孩子端自己抽的盲盒：孩子端只写打卡桶 _blind，家长端在这里补写账本流水（幂等）—— */
   var bm=b._blind;
-  if(bm&&bm.week&&bm.pts>0){
-    var bid='ckb_'+bm.week,hasB=false;
+  if(bm&&bm.pts>0){
+    var bwk=ckWeekTag(); /* 周码以家长端为准：孩子设备时钟/周码算错也不会落到别的周，更不会因 id 撞上周记录而漏兑现 */
+    var bid='ckb_'+bwk,hasB=false;
     for(var bi=0;bi<ad.records.length;bi++){if(ad.records[bi]&&ad.records[bi].id===bid){hasB=true;break}}
     if(!hasB){
       ad.records.push({id:bid,date:today(),timestamp:bm.at||Date.now(),type:'up',itemId:'ck_blindbox',name:bm.name||('+'+bm.pts+' 分'),category:'打卡',score:bm.pts,note:'上周全勤盲盒（孩子端抽中，家长端兑现）'});
       ad.totalPoints+=bm.pts;changed=true;reAdd++;
-      if(!ad.ckBlindAt||bm.at>ad.ckBlindAt){ad.ckBlindAt=bm.at;ad.ckBlindWeek=bm.week;}
     }
+    if(!ad.ckBlindAt||(bm.at||0)>ad.ckBlindAt){ad.ckBlindAt=bm.at||Date.now();ad.ckBlindWeek=bwk;changed=true;}
   }
   for(ds in b){
     if(ds==='_cfg'||ds==='_blind')continue;
@@ -710,20 +731,29 @@ function ckShift(n){ // 日视图 ±1 天；最多查看今天起 7 天内
   if(ds>ckAddDays(today(),7))return;
   ckDate=ds;ckShow();
 }
-function ckCleanRollbackTombstones(){ // 一次性清洗：旧版 ckRollbackWrongPenalties 把「改配置后写下的扣分」当误扣删掉并写了墓碑，
-  /* 导致这些日子永远不会再扣分。这里删掉这类墓碑（家长手动删过的带 x 豁免标记，保留），让结算按 24 点规则重新判定 */
-  if(sessionRole!=='parent'||!ad||!ad.del)return 0;
-  var b=ckBucket(),n=0,k;
-  for(k in ad.del){
-    if(String(k).indexOf('r:ckm_')!==0)continue;
-    var mt=/^r:ckm_(\d{4}-\d{2}-\d{2})_(.+)$/.exec(String(k));
-    if(!mt)continue;
-    var ds=mt[1],id=mt[2],t=ckTaskById(id),kk=t?ckKeyFor(ds,t):ds;
-    var st=(b[kk]&&b[kk][id])||(b[ds]&&b[ds][id])||{};
-    if(st.d||st.x)continue; /* 已完成（撤销扣分留的墓碑）/ 家长手动删除过（豁免）→ 都保留 */
-    delete ad.del[k];n++;
+function ckRollbackBulkPenalties(){ /* 一次性回滚：v1.5.0 的墓碑清洗让结算回头重扫历史，批量补扣了过去的必打卡。
+     这里把「今天之前」的已扣分全部撤销、加回总分，并给那些日子打永久豁免标记 x（只进不退，双端一致），
+     之后无论规则怎么改都不会再自动扣这些日子。幂等。 */
+  if(sessionRole!=='parent'||!ad||!ad.records)return 0;
+  var b=ckBucket(),n=0;
+  for(var i=ad.records.length-1;i>=0;i--){
+    var r=ad.records[i];
+    if(!r||String(r.id||'').indexOf('ckm_')!==0)continue;
+    var mt2=/^ckm_(\d{4}-\d{2}-\d{2})_(.+)$/.exec(String(r.id));
+    var ds=mt2?mt2[1]:String(r.date||''); /* 以 id 里的任务日为准（流水自带的 date 可能被旧版本写歪） */
+    if(!ds||ds>=CK_PEN_START)continue; /* 只回滚生效起点之前的历史 */
+    ad.records.splice(i,1);
+    ad.del=ad.del||{};ad.del['r:'+r.id]=Date.now(); /* 墓碑：防云端旧副本合并回来 */
+    if(mt2){
+      var id=mt2[2],t=ckTaskById(id),kk=t?ckKeyFor(mt2[1],t):mt2[1];
+      var st=(b[kk]&&b[kk][id])||(b[mt2[1]]&&b[mt2[1]][id]);
+      if(st){st.m=0;st.x=1;st.t=Date.now();b[kk]=b[kk]||{};b[kk][id]=st;}
+    }
+    n++;
   }
-  if(n)sd(ad);
+  if(!n)return 0;
+  ckSaveBucket(b);ckQueue();
+  markPendingSync();sd(ad);
   return n;
 }
 function ckMustSweep(now){ // 必打卡结算：任务日 24 点后（次日 00:00）仍未完成即扣分；周末任务(两天共用)在周日 24 点后扣；补做后由 ckClearPenalty 冲抵；now 供测试注入
@@ -737,6 +767,7 @@ function ckMustSweep(now){ // 必打卡结算：任务日 24 点后（次日 00:
   var b=ckBucket(),changed=false,anyPenalty=false;
   var scan=function(ds){
     if(ds>=tds)return; /* 今天还没过 24 点：不结算 */
+    if(ds<CK_PEN_START)return; /* 生效起点之前的历史：永久冻结，不结算、不补扣、不改数据 */
     var day=ckTasksFor(ds),ids={},ti;
     for(ti=0;ti<day.length;ti++)ids[day[ti].id]=day[ti];
     for(var m=0;m<musts.length;m++){
@@ -791,7 +822,8 @@ function ckMustSweep(now){ // 必打卡结算：任务日 24 点后（次日 00:
 function ckShow(){
   var host=document.getElementById('ckList');
   if(!host||!currentUser)return;
-  ckCleanRollbackTombstones(); /* 先清掉旧版误写的扣分墓碑，再走结算 */
+  var rolledBack=ckRollbackBulkPenalties(); /* 回滚 v1.5.0 误补扣的历史（今天之前）：撤销扣分、加回总分并永久豁免 */
+  if(rolledBack>0)toast('已撤销 '+rolledBack+' 条历史补扣，总分已加回（今后只结算今天起的任务）','ok');
   if(ckDate>ckAddDays(today(),7))ckDate=ckAddDays(today(),7);
   /* 结算时序：必须先拉云端合并孩子端的申请/完成状态，再跑超时重置与必打卡结算——
      否则本地缺刚提交的 c/d 状态会误扣（修复"明明打卡了还被扣分"）。

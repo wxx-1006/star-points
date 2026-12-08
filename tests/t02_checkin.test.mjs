@@ -13,6 +13,8 @@ async function setup(role = 'parent') {
   w.localStorage.setItem('sp_gh_token', 'tok');
   seedCkTasks(w, PHONE, TASKS);
   w.ad = mkAd();
+  /* 这些用例验证「扣分规则本身」，把生效起点放到很久以前（相当于规则一直在生效） */
+  w.CK_PEN_START = '2000-01-01';
   return w;
 }
 
@@ -1014,24 +1016,67 @@ test('同步推送并发：忙中再调用复用同一个 Promise，不返回假
   assert.equal(w.localStorage.getItem('sp_ck_sync_pending'), null, '成功后清除待推标记');
 });
 
-test('清洗旧版误写墓碑：无豁免标记的 ckm 墓碑被删除后可重新结算，家长手动删过的保留', async () => {
+test('回滚历史批量扣分：今天之前的已扣分全部撤销、加回总分并永久豁免', async () => {
   const w = await setup();
-  const dsAuto = w.ckAddDays(w.today(), -4); /* 被旧版「误扣回滚」误删的日子 */
-  const dsManual = w.ckAddDays(w.today(), -5); /* 家长手动删除过（有 x 豁免） */
+  w.CK_PEN_START = w.today(); /* 真实边界：今天起才扣 */
   const b = w.ckBucket();
-  b[dsAuto] = b[dsAuto] || {};
-  b[dsAuto]['6'] = { c: 0, d: 0, r: 0, m: 0, t: Date.now() };
-  b[dsManual] = b[dsManual] || {};
-  b[dsManual]['6'] = { c: 0, d: 0, r: 0, m: 0, x: 1, t: Date.now() };
+  for (let i = 3; i <= 5; i++) {
+    const ds = w.ckAddDays(w.today(), -i);
+    b[ds] = b[ds] || {};
+    b[ds]['6'] = { c: 0, d: 0, r: 0, m: 1, t: Date.now() };
+    w.ad.records.push({ id: 'ckm_' + ds + '_6', date: ds, timestamp: Date.now(), type: 'down', itemId: 'ck_must', name: '数学口算（必打卡未完成）', category: '打卡', score: -5 });
+  }
   w.ckSaveBucket(b);
-  w.ad.del = { ['r:ckm_' + dsAuto + '_6']: Date.now(), ['r:ckm_' + dsManual + '_6']: Date.now() };
+  w.ad.totalPoints = -15;
 
-  const n = w.ckCleanRollbackTombstones();
-  assert.equal(n, 1, '只清掉没有豁免标记的那条');
-  assert.equal(w.ad.del['r:ckm_' + dsAuto + '_6'], undefined, '误写墓碑已删除');
-  assert.ok(w.ad.del['r:ckm_' + dsManual + '_6'], '手动删除的豁免墓碑保留');
+  const n = w.ckRollbackBulkPenalties();
+  assert.equal(n, 3, '应撤销 3 条历史扣分');
+  assert.equal(w.ad.records.length, 0, '扣分流水已删除');
+  assert.equal(w.ad.totalPoints, 0, '总分全部加回');
+  assert.ok(w.ad.del['r:ckm_' + w.ckAddDays(w.today(), -3) + '_6'], '写了删除墓碑，云端旧副本合并不回来');
+  const st = w.ckBucket()[w.ckAddDays(w.today(), -3)]['6'];
+  assert.equal(st.m, 0, '已扣标记清零');
+  assert.equal(st.x, 1, '打永久豁免标记');
+  assert.equal(w.ckRollbackBulkPenalties(), 0, '幂等');
+});
 
+test('历史冻结：生效起点之前的必打卡无论过多久都不再结算', async () => {
+  const w = await setup();
+  w.CK_PEN_START = w.today();
+  w.ad.totalPoints = 0;
+  const dsOld = w.ckAddDays(w.today(), -10);
   w.ckMustSweep(new Date(w.today() + 'T00:30:00'));
-  assert.equal((w.ckBucket()[dsAuto] || {})['6'].m, 1, '清掉墓碑后按 24 点规则重新扣分');
-  assert.notEqual((w.ckBucket()[dsManual] || {})['6'].m, 1, '手动豁免的日子仍不扣');
+  const st = (w.ckBucket()[dsOld] || {})['6'] || {};
+  assert.notEqual(st.m, 1, '历史日期不结算');
+  assert.equal(w.ad.records.filter((r) => r.id.indexOf('ckm_') === 0).length, 0, '不产生扣分流水');
+});
+
+/* ===== 孩子端盲盒兑现：家长端按自己的本周周码入账（防孩子设备周码/时钟偏差漏兑现） ===== */
+
+test('孩子端盲盒兑现：周码以家长端为准，且幂等', async () => {
+  const w = await setup();
+  const b = w.ckBucket();
+  b._blind = { week: '1999-W01', name: '+8 分', pts: 8, at: Date.now() }; /* 孩子端周码写错 */
+  w.ckSaveBucket(b);
+
+  w.ckReconcileAwards();
+  const rec = w.ad.records.find((r) => r.id === 'ckb_' + w.ckWeekTag());
+  assert.ok(rec && rec.score === 8, '按家长端本周入账');
+  assert.equal(w.ad.totalPoints, 8, '积分到账');
+  assert.ok(w.ad.ckBlindAt > 0, '记录已抽时间戳，双端状态一致');
+
+  w.ckReconcileAwards();
+  assert.equal(w.ad.records.filter((r) => r.itemId === 'ck_blindbox').length, 1, '幂等：不重复给分');
+});
+
+test('孩子端盲盒兑现后，孩子端不再显示可抽按钮', async () => {
+  const w = await setup();
+  const b = w.ckBucket();
+  b._blind = { week: w.ckWeekTag(), name: '+8 分', pts: 8, at: Date.now() };
+  b._cfg = { tasks: TASKS, t: Date.now() };
+  w.ckSaveBucket(b);
+  w.ckLastWeekFull = () => true;
+  const html = w.ckBlindboxHtml();
+  assert.ok(html.includes('已抽过'), '已抽过状态');
+  assert.ok(!html.includes('抽全勤盲盒'), '不再显示抽取按钮');
 });
