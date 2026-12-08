@@ -77,9 +77,12 @@ function ckCfg(){ // 配置：已有 _cfg 直接用（含空任务列表，即�
 function ckCfgSave(tasks){ // 家长端保存配置（孩子端只读，不会走到）；落库前按学科排序，使配置顺序=展示顺序
   tasks=ckSortTasks(tasks);
   var b=ckBucket(),old=b._cfg||{};
-  b._cfg={tasks:tasks,t:Date.now()};
+  b._cfg={tasks:tasks,t:Date.now(),ed:1}; /* ed=确实是人工编辑过的配置（区别于程序自动生成的默认配置） */
   if(old.retired&&old.retired.length)b._cfg.retired=old.retired; /* 退役任务快照必须保留：历史加分/名称靠它找回 */
-  ckSaveBucket(b);ckQueue();
+  ckSaveBucket(b);
+  markCkCfgDirty();
+  ckQueue();
+  ckSyncPush(); /* 配置改动立即上云，不等 4 秒防抖（用户改完任务往往马上就去看另一台设备） */
 }
 function ckSortTasks(list){ // 按学科排序：语→数→英→科→其他（同科内保持原顺序，稳定排序）
   var sk=Object.keys(CK_SUBJ);
@@ -411,7 +414,15 @@ function ckEditable(ds){ return !!ds&&ds>=ckAddDays(today(),-CK_GRACE_DAYS) }
 var ckDate=today(),ckPullAt=0;
 function ckBucket(){try{return JSON.parse(localStorage.getItem('sp_ck__'+currentUser))||{}}catch(e){return {}}}
 function ckSaveBucket(b){try{localStorage.setItem('sp_ck__'+currentUser,JSON.stringify(b))}catch(e){}}
-function ckMergeAll(a,b){ // 双端合并：d/r 逐字段取大（完成/加分只进不退）；c（申请）以最后操作时间较新者为准；_cfg/_blind 是顶层标记，不当日期遍历
+function ckRetiredUnion(){ /* 合并"已删任务快照"（按 id 去重，先出现的为准）：历史加分/原任务名靠它找回 */
+  var out=[],seen={},i,j,s;
+  for(j=0;j<arguments.length;j++){
+    var arr=arguments[j]||[];
+    for(i=0;i<arr.length;i++){s=arr[i];if(s&&s.id&&!seen[s.id]){seen[s.id]=1;out.push(s)}}
+  }
+  return out;
+}
+function ckMergeAll(a,b,mode){ // 双端合并：d/r 逐字段取大（完成/加分只进不退）；c（申请）以最后操作时间较新者为准；_cfg/_blind 是顶层标记，不当日期遍历。mode='pull' 时任务配置以云端为准
   var out={},ds,tid;
   for(ds in a)if(ds!=='_cfg'&&ds!=='_blind')out[ds]=a[ds];
   for(ds in b){
@@ -425,8 +436,22 @@ function ckMergeAll(a,b){ // 双端合并：d/r 逐字段取大（完成/加分�
     }
   }
   var ca=a?a._cfg:null,cb=b?b._cfg:null;
-  if(ca&&(!cb||((ca.t||0)>=(cb.t||0))))out._cfg=ca;
-  else if(cb)out._cfg=cb;
+  if(mode==='pull'){
+    /* 拉取时以【云端配置为准】：本机只要没有"还没推出去的任务改动"，就直接采用云端任务列表。
+       以前一律比 t 取大，导致新设备一打开「管理任务」就写了个 t=当前时间 的本机默认配置，
+       之后永远压住云端配置 → 两端任务列表永久分叉（2026-12-08 用户报的"任务不同步"）。
+       只有本机确有未上云的改动（dirty）且不比云端旧时，才保留本机。 */
+    var keepLocal=!!(ca&&ckCfgDirty()&&(ca.t||0)>=(cb?cb.t||0:0));
+    if(cb&&!keepLocal){
+      out._cfg=cb;
+      /* 采用云端配置时把本地独有的 retired 快照并进去：已删任务的原名/原分靠它找回历史记录 */
+      var uni=ckRetiredUnion(cb.retired,ca&&ca.retired);
+      if(uni.length)out._cfg.retired=uni;
+    }else if(ca)out._cfg=ca;
+  }else{
+    if(ca&&(!cb||((ca.t||0)>=(cb.t||0))))out._cfg=ca;
+    else if(cb)out._cfg=cb;
+  }
   var ba=a?a._blind:null,bb=b?b._blind:null; /* 盲盒标记：整块取 at 较新的一侧 */
   if(ba&&(!bb||((ba.at||0)>=(bb.at||0))))out._blind=ba;
   else if(bb)out._blind=bb;
@@ -455,6 +480,11 @@ function ckDateKeys(o){var n=0,k;if(!o||typeof o!=='object')return 0;for(k in o)
 function markCkPending(){try{localStorage.setItem(CK_PENDING_KEY,'1')}catch(e){}}
 function clearCkPending(){try{localStorage.removeItem(CK_PENDING_KEY)}catch(e){}}
 function hasCkPending(){try{return localStorage.getItem(CK_PENDING_KEY)==='1'}catch(e){return false}}
+/* 任务配置的"未上云"标记：只有它存在时，拉取才允许用本机配置压住云端配置；推成功后清除 */
+var CK_CFG_DIRTY='sp_ck_cfg_dirty';
+function markCkCfgDirty(){try{localStorage.setItem(CK_CFG_DIRTY,'1')}catch(e){}}
+function clearCkCfgDirty(){try{localStorage.removeItem(CK_CFG_DIRTY)}catch(e){}}
+function ckCfgDirty(){try{return localStorage.getItem(CK_CFG_DIRTY)==='1'}catch(e){return false}}
 function ckQueue(){ // 状态变更防抖上云（4 秒）
   if(!currentUser||!getSyncToken())return;
   markCkPending();
@@ -482,7 +512,7 @@ function ckSyncPush(){ // 返回 Promise<boolean>：推成功 true；无 token/�
   }).then(function(res){
     ckSyncBusy=false;ckSyncPromise=null;
     ckLastPushSHA=(res&&res.sha)||'';
-    if(res.ok){ckSyncErr='';clearCkPending();ckCloudCnt=ckDateKeys(res.merged)}
+    if(res.ok){ckSyncErr='';clearCkPending();clearCkCfgDirty();ckCloudCnt=ckDateKeys(res.merged)}
     else{markCkPending();ckSyncErr=res.code?('同步失败（HTTP '+res.code+(res.msg?'：'+res.msg:'')+'）'):'网络异常，稍后自动重试'}
     if(curTab==='checkin')ckShow();
     return !!res.ok;
@@ -501,8 +531,10 @@ function ckSyncPull(cb){ // 进打卡页拉取：合并云端申请/完成状态
         if(!meta.content){ckCloudCnt=0;if(cb)cb();if(hasCkPending())ckSyncPush();return}
         var all={};try{all=JSON.parse(b64ToUtf8(meta.content))}catch(e){}
         ckCloudCnt=ckDateKeys(all[currentUser]);
-        var merged=ckMergeAll(ckBucket(),all[currentUser]||{});
+        var remote=(all[currentUser]||{});
+        var merged=ckMergeAll(ckBucket(),remote,'pull'); /* 任务配置以云端为准（本机有未推改动时除外） */
         ckSaveBucket(merged);
+        if(remote._cfg&&merged._cfg===remote._cfg)clearCkCfgDirty(); /* 已采用云端配置 → 本机不再有"待推配置" */
         ckSyncErr='';
         if(cb)cb(); // 合并完成后先回调（此时孩子端申请/完成状态已在本地，结算不会误判）
         if(hasCkPending())ckSyncPush();
@@ -961,11 +993,8 @@ function ckShow(){
 // —— 打卡任务配置（家长端）：列表 / 新增 / 编辑 / 删除 ——
 function ckCfgOpen(){
   if(sessionRole!=='parent')return;
-  var b=ckBucket();
-  if(!(b._cfg&&b._cfg.tasks)){ // 首次打开管理：老账号（已有打卡记录）带入默认任务（数据不动）；全新账号从空白开始自行创建
-    b._cfg={tasks:ckHasState(b)?JSON.parse(JSON.stringify(CK_DEFAULT_TASKS)):[],t:Date.now()};
-    ckSaveBucket(b);
-  }
+  /* 不能在打开管理页时凭空写一份"当前时间戳"的配置：那样会永久压住云端配置（任务不同步的根因）。
+     没配置时 ckCfg() 已经能给出默认列表（有历史）或空列表（全新账号），只在用户真正保存时才落库。 */
   ckCfgRender();
   document.getElementById('mCkCfg').classList.add('show');
 }
@@ -982,8 +1011,45 @@ function ckCfgRender(){
       +'<div class="ck-cfg-btns"><button class="ck-b" onclick="ckCfgEdit('+oi+')">编辑</button><button class="ck-b d" onclick="ckCfgDel('+oi+')">删除</button></div>'
       +'</div>';
   }
-  html+='<div class="ck-cfg-tip">循环说明：每天=每日出现；每周=勾选星期几；每月=勾选几号；每日轮流=与其它轮流任务按 3 天一循环依次出现。任务配置会同步到所有设备。</div>';
+  html+='<div class="ck-cfg-btns" style="margin-top:10px">'
+    +'<button class="ck-b" style="flex:1" onclick="ckCfgPullCloud()">从云端同步任务</button>'
+    +'<button class="ck-b" style="flex:1" onclick="ckCfgPushNow()">把本机任务上传</button></div>'
+    +'<div class="ck-cfg-tip">任务配置会自动同步到所有设备（进打卡页时会拉取云端配置）。若两端不一致：本机这份是对的 → 把本机任务上传；云端那份是对的 → 从云端同步任务。历史打卡记录与积分都不受影响。</div>';
   document.getElementById('ckCfgBody').innerHTML=html;
+}
+function ckCfgPushNow(){ // 手动：把本机任务配置强制推到云端（覆盖云端的任务列表）
+  if(sessionRole!=='parent')return;
+  if(!getSyncToken()){toast('本设备未配置同步令牌','err');ckTokOpen();return}
+  var b=ckBucket();
+  b._cfg=b._cfg||{tasks:ckCfg().tasks,t:0};
+  b._cfg.t=Date.now();b._cfg.ed=1;
+  ckSaveBucket(b);
+  markCkPending();markCkCfgDirty();
+  ckSyncPush().then(function(ok){
+    if(ok)toast('已上传：云端任务配置已更新为本机这 '+ckCfg().tasks.length+' 个任务','ok');
+    else toast('上传失败：'+(ckSyncErr||'网络异常'),'err');
+  });
+}
+function ckCfgPullCloud(){ // 手动：用云端任务配置覆盖本机（历史打卡记录/积分不动）
+  if(sessionRole!=='parent')return;
+  if(!getSyncToken()){toast('本设备未配置同步令牌','err');ckTokOpen();return}
+  sc2('从云端同步任务','将用云端的任务列表覆盖本机任务配置。历史打卡记录和积分都不受影响。',function(){
+    fetch(GH_CK_API+'?t='+Date.now(),{cache:'no-store',headers:{'Authorization':'token '+getSyncToken()}})
+      .then(function(r){return r.json()})
+      .then(function(meta){
+        var all={};try{all=meta&&meta.content?JSON.parse(b64ToUtf8(meta.content)):{}}catch(e){all={}}
+        var rc=all[currentUser]&&all[currentUser]._cfg;
+        if(!rc||!rc.tasks||!rc.tasks.length){toast('云端还没有任务配置，请先在配置过任务的设备上「把本机任务上传」','err');return}
+        var b=ckBucket(),old=b._cfg||{};
+        b._cfg={tasks:rc.tasks,t:rc.t||0,ed:1};
+        var uni=ckRetiredUnion(rc.retired,old.retired);
+        if(uni.length)b._cfg.retired=uni;
+        ckSaveBucket(b);clearCkCfgDirty();
+        ckCfgRender();ckShow();
+        toast('已按云端同步 '+rc.tasks.length+' 个任务','ok');
+      })
+      .catch(function(){toast('拉取失败：网络异常','err')});
+  });
 }
 function ckCfgEdit(idx){
   var tasks=ckCfg().tasks;

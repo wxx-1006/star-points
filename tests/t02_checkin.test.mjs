@@ -1170,3 +1170,86 @@ test('本周已入账判断：前缀兼容旧 id（ckb_<周>）与新 id（ckb_<
   assert.equal(w.ckBlindAwarded(wk), true, '新格式也算已入账');
   assert.equal(w.ckBlindAwarded('1999-W01'), false, '别的周不算');
 });
+
+/* ===== 任务配置跨设备同步：拉取以云端配置为准（2026-12-08「任务不同步」事故回归） =====
+   事故根因：新设备一打开「管理任务」就写了一份 _cfg={tasks:默认,t:Date.now()}，之后合并时
+   「比 t 取大」永远选这份本机配置 → 云端任务列表再也同步不进这台设备，两端永久分叉。 */
+
+function ckCloudFetch(remoteUser) {
+  return () => Promise.resolve({
+    ok: true, status: 200,
+    json: async () => ({ sha: 's1', content: Buffer.from(JSON.stringify(remoteUser || {})).toString('base64') })
+  });
+}
+const cloudTask = (id, name) => ({ id, name, subj: 'math', pt: 5, must: 0, recur: { type: 'daily' } });
+
+test('新设备打开「管理任务」不再生成假配置；拉取后采用云端任务列表', async () => {
+  const w = await setup();
+  /* 本机只有打卡状态、没有任何 _cfg（等价于新设备） */
+  const dsY = w.ckAddDays(w.today(), -1);
+  w.localStorage.setItem('sp_ck__' + PHONE, JSON.stringify({ [dsY]: { '6': { c: 1, d: 1, r: 1, t: 1 } } }));
+
+  w.ckCfgOpen();
+  assert.equal(w.ckBucket()._cfg, undefined, '打开管理页不得写入本机配置（旧版这里写 t=now，永久压住云端）');
+
+  w.fetch = ckCloudFetch({ [PHONE]: { _cfg: { tasks: [cloudTask('cx', '云端任务')], t: Date.now() - 86400000 } } });
+  await new Promise((r) => w.ckSyncPull(r));
+  assert.equal(w.ckCfg().tasks.map((t) => t.name).join(','), '云端任务', '拉取后应采用云端任务');
+  assert.equal(w.localStorage.getItem('sp_ck_cfg_dirty'), null, '采用云端配置后不应留待推标记');
+});
+
+test('本机有未上传的任务改动时，拉取保留本机配置（不会被旧云端覆盖）', async () => {
+  const w = await setup();
+  w.ckCfgSave([cloudTask('mine', '本机刚改的')]);
+  assert.equal(w.localStorage.getItem('sp_ck_cfg_dirty'), '1', '保存后应有待推标记');
+
+  w.fetch = ckCloudFetch({ [PHONE]: { _cfg: { tasks: [cloudTask('old', '云端旧任务')], t: Date.now() - 86400000 } } });
+  await new Promise((r) => w.ckSyncPull(r));
+  assert.equal(w.ckCfg().tasks.map((t) => t.name).join(','), '本机刚改的', '未上云的改动不能被云端旧配置冲掉');
+});
+
+test('采用云端配置时保留本地「已删任务快照」（历史加分靠它找回原名原分）', async () => {
+  const w = await setup();
+  const b = w.ckBucket();
+  b._cfg = { tasks: [cloudTask('a', '本机任务')], t: 1000, retired: [{ id: 'gone', name: '已删任务', pt: 5 }] };
+  w.ckSaveBucket(b);
+
+  w.fetch = ckCloudFetch({ [PHONE]: { _cfg: { tasks: [cloudTask('b', '云端任务')], t: Date.now() } } });
+  await new Promise((r) => w.ckSyncPull(r));
+  assert.equal(w.ckCfg().tasks.map((t) => t.name).join(','), '云端任务');
+  const rt = w.ckTaskById('gone');
+  assert.ok(rt && rt.name === '已删任务', '本地 retired 快照应并进采用后的配置');
+});
+
+test('保存任务：立即上云，推成功后清掉待推标记', async () => {
+  const w = await setup();
+  let putBody = null;
+  w.fetch = (url, opts = {}) => {
+    if (opts.method === 'PUT') {
+      putBody = JSON.parse(opts.body);
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({ content: { sha: 's2' } }) });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: async () => ({ sha: 's1', content: Buffer.from('{}').toString('base64') }) });
+  };
+  w.ckCfgSave([cloudTask('n1', '新任务')]);
+  await sleep(120);
+  assert.ok(putBody, '保存后应立即 PUT 上云');
+  assert.equal(w.localStorage.getItem('sp_ck_cfg_dirty'), null, '推成功后清待推标记');
+  const pushed = JSON.parse(Buffer.from(putBody.content, 'base64').toString('utf8'));
+  assert.equal(pushed[PHONE]._cfg.tasks[0].name, '新任务');
+  assert.equal(pushed[PHONE]._cfg.ed, 1, '人工编辑的配置带 ed 标记');
+});
+
+test('手动「从云端同步任务」：用云端列表覆盖本机，历史快照保留', async () => {
+  const w = await setup();
+  const b = w.ckBucket();
+  b._cfg = { tasks: [cloudTask('a', '本机任务')], t: 1000, retired: [{ id: 'gone', name: '已删任务', pt: 5 }] };
+  w.ckSaveBucket(b);
+  w.fetch = ckCloudFetch({ [PHONE]: { _cfg: { tasks: [cloudTask('b', '云端任务1'), cloudTask('c', '云端任务2')], t: 2000 } } });
+
+  w.ckCfgPullCloud();
+  w.ec(); /* 确认弹窗：执行确认回调 */
+  await sleep(150);
+  assert.equal(w.ckCfg().tasks.map((t) => t.name).join(','), '云端任务1,云端任务2', '应覆盖为本机=云端');
+  assert.ok(w.ckTaskById('gone'), '已删任务快照保留');
+});
