@@ -738,6 +738,29 @@ function ckShift(n){ // 日视图 ±1 天；最多查看今天起 7 天内
   if(ds>ckAddDays(today(),7))return;
   ckDate=ds;ckShow();
 }
+function ckPurgePenaltiesByName(kw){ /* 按任务名清理扣分（用户指定）：删流水 + 加回总分 + 写墓碑 + 打豁免标记，防云端旧副本复活/再自动补扣。幂等 */
+  if(sessionRole!=='parent'||!ad||!ad.records||!kw)return 0;
+  var b=ckBucket(),n=0;
+  for(var i=ad.records.length-1;i>=0;i--){
+    var r=ad.records[i];
+    if(!r||(r.score||0)>=0)continue;
+    var nz=function(x){return String(x||'').replace(/\s+/g,'').toUpperCase()};
+    var kwN=nz(kw);
+    if(nz(r.name).indexOf(kwN)<0&&nz(r.note).indexOf(kwN)<0)continue; /* 忽略空格/大小写：「S 级默写」「s级默写」都能匹配 */
+    ad.records.splice(i,1);
+    ad.del=ad.del||{};ad.del['r:'+r.id]=Date.now();
+    var mt=/^ckm_(\d{4}-\d{2}-\d{2})_(.+)$/.exec(String(r.id));
+    if(mt){
+      var id=mt[2],t=ckTaskById(id),kk=t?ckKeyFor(mt[1],t):mt[1];
+      var st=(b[kk]&&b[kk][id])||(b[mt[1]]&&b[mt[1]][id]);
+      if(st){st.m=0;st.x=1;st.t=Date.now();b[kk]=b[kk]||{};b[kk][id]=st;}
+    }
+    n++;
+  }
+  if(!n)return 0;
+  ckSaveBucket(b);ckQueue();markPendingSync();sd(ad);
+  return n;
+}
 function ckRollbackBulkPenalties(){ /* 一次性回滚：v1.5.0 的墓碑清洗让结算回头重扫历史，批量补扣了过去的必打卡。
      这里把「今天之前」的已扣分全部撤销、加回总分，并给那些日子打永久豁免标记 x（只进不退，双端一致），
      之后无论规则怎么改都不会再自动扣这些日子。幂等。 */
@@ -830,7 +853,13 @@ function ckShow(){
   var host=document.getElementById('ckList');
   if(!host||!currentUser)return;
   var rolledBack=ckRollbackBulkPenalties(); /* 回滚 v1.5.0 误补扣的历史（今天之前）：撤销扣分、加回总分并永久豁免 */
-  if(rolledBack>0)toast('已撤销 '+rolledBack+' 条历史补扣，总分已加回（今后只结算今天起的任务）','ok');
+  var purged=ckPurgePenaltiesByName('S级默写'); /* 用户指定：清掉「S级默写」的全部扣分 */
+  if(rolledBack>0||purged>0){
+    var msg=[];
+    if(rolledBack>0)msg.push('撤销 '+rolledBack+' 条历史补扣');
+    if(purged>0)msg.push('删除 '+purged+' 条「S级默写」扣分');
+    toast(msg.join('，')+'，总分已加回','ok');
+  }
   if(ckDate>ckAddDays(today(),7))ckDate=ckAddDays(today(),7);
   /* 结算时序：必须先拉云端合并孩子端的申请/完成状态，再跑超时重置与必打卡结算——
      否则本地缺刚提交的 c/d 状态会误扣（修复"明明打卡了还被扣分"）。
