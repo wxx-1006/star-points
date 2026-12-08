@@ -599,6 +599,26 @@ function startKidSession(parentPhone,nickname){
     ad=data;
     renderAll(ad);
   });
+  kidAutoRefresh(parentPhone); // 孩子端只读：定时/回前台拉取，跟上家长端的增删（否则会一直显示打开页面那一刻的分数）
+}
+var kidSyncTimer=null;
+function kidAutoRefresh(phone){
+  if(kidSyncTimer){clearInterval(kidSyncTimer);kidSyncTimer=null}
+  var refresh=function(){
+    if(sessionRole!=='kid'||!currentUser||document.hidden)return;
+    syncPull(phone).then(function(d){
+      if(!d||sessionRole!=='kid')return;
+      /* 只有分数或记录数变了才整页重渲染，避免每 30 秒闪一下 */
+      var ch=(!ad)||d.totalPoints!==ad.totalPoints||((d.records||[]).length!==((ad&&ad.records)||[]).length);
+      ad=d;
+      if(ch)renderAll(ad);
+    });
+  };
+  kidSyncTimer=setInterval(refresh,30000); // 30 秒一次（token 认证 5000 次/小时，够用）
+  if(!window.__kidVisBound){
+    window.__kidVisBound=1;
+    document.addEventListener('visibilitychange',function(){if(!document.hidden&&sessionRole==='kid')refresh()});
+  }
 }
 // 孩子端视图切换：显示记录页，轻量导航（记录/商城）高亮记录
 function showKidRecordsView(){
@@ -796,6 +816,7 @@ function renderAll(data){
   renderHome();
   renderRecords();
   renderSettings();
+  if(sessionRole==='kid'&&typeof renderShopKid==='function')renderShopKid(); /* 孩子端总积分在商城页：整页刷新时要一起更新，否则会停在打开那一刻的数字 */
 }
 
 var curTab='home';
