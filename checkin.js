@@ -316,7 +316,10 @@ function ckBlindboxOpen(){ // 抽盲盒：家长端直接写账本；孩子端�
     ckShow(); /* 孩子端不写账本无需 render()；且孩子端 ad 可能尚未加载，调 render() 会因 ad.totalPoints 抛错导致界面不刷新 */
     ckSyncPush().then(function(ok){ /* 立即上云，按真实结果反馈（防抖窗口内关 App 会丢标记） */
       if(ok)toast('🎁 抽到「'+nm+'」！积分会在家长端同步后到账','ok');
-      else toast('同步失败，抽取结果已暂存本机，稍后自动重试','err');
+      else{
+        toast('抽盲盒同步失败：'+(ckSyncErr||'网络异常')+'（结果已存本机，会自动重试）','err');
+        if(/HTTP (401|403)/.test(ckSyncErr))ckTokOpen(); /* 令牌无效/无权限：直接引导重填，否则永远推不上去 */
+      }
     });
     return;
   }
@@ -342,7 +345,7 @@ function ckKeyFor(ds,t){ // 仅周末任务共用周末状态键（周六为锚�
   var wk=(t.recur&&t.recur.type==='weekend')||t.type==='weekend';
   return wk?ckStateKey(ds):ds;
 }
-var CK_GRACE_DAYS=2; // 宽限天数：今天 + 前一天 + 前天（=任务日结束后满 48 小时）都可正常补做，得分与当天一致、不扣必打卡分
+var CK_GRACE_DAYS=2; // 可补做窗口：今天 + 昨天 + 前天都能补做，得分与当天一致；必打卡扣分在任务日 24 点后即扣，补做后自动冲抵
 function ckEditable(ds){ return !!ds&&ds>=ckAddDays(today(),-CK_GRACE_DAYS) }
 // —— 状态：{[date]:{[taskId]:{c:孩子已申请,d:家长确认完成,r:已加分,t:最后操作时间}}}（date=状态键，周末任务以周六为锚）——
 var ckDate=today(),ckPullAt=0;
@@ -387,7 +390,7 @@ function ckSweepStale(){ // 孩子申请（待家长确认）超过 24 小时未
 // —— 云同步（sync-checkin.json，双端可推；未配置 token 时静默跳过）——
 var GH_CK_API='https://api.github.com/repos/'+GH_REPO+'/contents/sync-checkin.json';
 var CK_PENDING_KEY='sp_ck_sync_pending';
-var ckSyncSHA='',ckSyncTimer=null,ckSyncBusy=false,ckSyncErr='',ckCloudCnt=-1;
+var ckSyncSHA='',ckSyncTimer=null,ckSyncBusy=false,ckSyncErr='',ckCloudCnt=-1,ckSyncPromise=null;
 function ckDateKeys(o){var n=0,k;if(!o||typeof o!=='object')return 0;for(k in o)if(k!=='_cfg'&&k!=='_blind')n++;return n}
 function markCkPending(){try{localStorage.setItem(CK_PENDING_KEY,'1')}catch(e){}}
 function clearCkPending(){try{localStorage.removeItem(CK_PENDING_KEY)}catch(e){}}
@@ -398,12 +401,14 @@ function ckQueue(){ // 状态变更防抖上云（4 秒）
   if(ckSyncTimer)clearTimeout(ckSyncTimer);
   ckSyncTimer=setTimeout(ckSyncPush,4000);
 }
-function ckSyncPush(){ // 返回 Promise<boolean>：推成功 true；无 token/未待推/忙中/失败返回 false（供调用方按真实结果反馈）
+function ckSyncPush(){ // 返回 Promise<boolean>：推成功 true；无 token/未待推/失败 false
+  /* 已在推送中：返回同一个进行中的 Promise，不能直接 false —— ckShow 触发的推送会抢在前面，
+     调用方（如孩子端抽盲盒）就会拿到假的「同步失败」 */
   if(ckSyncTimer){clearTimeout(ckSyncTimer);ckSyncTimer=null}
-  if(ckSyncBusy||!hasCkPending()||!currentUser||!getSyncToken())return Promise.resolve(false);
+  if(ckSyncBusy)return ckSyncPromise||Promise.resolve(false);
+  if(!hasCkPending()||!currentUser||!getSyncToken())return Promise.resolve(false);
   ckSyncBusy=true;ckSyncErr='';
-  if(curTab==='checkin')ckShow();
-  return syncChannelPush({
+  ckSyncPromise=syncChannelPush({
     api:GH_CK_API, msg:'ck-sync:'+currentUser, maxRetry:3,
     local:function(){return ckBucket()},
     merge:function(local,remoteAll){
@@ -415,12 +420,14 @@ function ckSyncPush(){ // 返回 Promise<boolean>：推成功 true；无 token/�
       return {all:all,merged:merged};
     }
   }).then(function(res){
-    ckSyncBusy=false;
+    ckSyncBusy=false;ckSyncPromise=null;
     if(res.ok){ckSyncErr='';clearCkPending();ckCloudCnt=ckDateKeys(res.merged)}
     else{markCkPending();ckSyncErr=res.code?('同步失败（HTTP '+res.code+(res.msg?'：'+res.msg:'')+'）'):'网络异常，稍后自动重试'}
     if(curTab==='checkin')ckShow();
     return !!res.ok;
   });
+  if(curTab==='checkin')ckShow(); /* 刷新放到 Promise 建好之后：刷新触发的推送会复用这个 Promise */
+  return ckSyncPromise;
 }
 function ckSyncPull(cb){ // 进打卡页拉取：合并云端申请/完成状态后刷新；cb=合并完成后的回调（必打卡结算挂在此处，避免本地缺孩子端申请状态被误扣）
   if(!currentUser)return;
@@ -454,7 +461,7 @@ document.addEventListener('visibilitychange',function(){ // 切回页面/切换�
 var CK_CHEERS=['太棒了','做得真棒','今天又坚持啦','你真厉害','继续保持','为你点赞','好样的','自律小达人']; // 孩子提交打卡后的随机鼓励语
 function ckClaim(ds,id){ // 孩子端：我已完成（=申请，不计完成，待家长确认）
   if(sessionRole!=='kid')return;
-  if(!ckEditable(ckDate)){toast('只能补做今天和前两天的任务（任务日结束后 48 小时内）','err');return}
+  if(!ckEditable(ckDate)){toast('只能补做今天和前两天的任务','err');return}
   if(!getSyncToken()){toast('本设备未配置同步令牌，申请无法同步给家长','err');ckTokOpen();return}
   var b=ckBucket(),st=(b[ds]&&b[ds][id])||{};
   if(st.d)return;
@@ -490,7 +497,7 @@ function ckAward(ds,id){ // 加分：ck_reward 系统流水（删除入口已拦
   toast('已完成「'+t.name+'」，+'+pts+' 分','ok');
 }
 function ckFixAwardDates(){ // 自愈：打卡加分流水的日期归到「任务所属日」（id 里的日期），修掉早期按"实际确认日"记账把补做积分挪到今天的问题；周末任务在同一周末内完成的保留实际完成日
-  if(!ad||!ad.records)return 0;
+  if(sessionRole!=='parent'||!ad||!ad.records)return 0; /* 孩子端不落库：改了也存不下来，会每次进页面重复执行 */
   var n=0;
   for(var i=0;i<ad.records.length;i++){
     var r=ad.records[i];
@@ -553,10 +560,10 @@ function ckDelPenalty(ds,id){ // 家长端：删除某条必打卡扣分（误�
   ckShow();render();
   toast('已删除该扣分'+(back?'，总分 +'+Math.abs(back)+' 分':''),'ok');
 }
-function ckPenaltyDueAt(ds,t){ // 必打卡应扣时点：任务日结束满 48 小时（= 任务日 +3 天 0 点；周末任务锚周六，按周日 24 点起算 → 周三 0 点）
+function ckPenaltyDueAt(ds,t){ // 必打卡应扣时点：任务日 24 点后（次日 00:00 起）；周末任务两天共用 → 周日 24 点后（周一 00:00 起）
   var wk=!!(t&&((t.recur&&t.recur.type==='weekend')||t.type==='weekend'));
   var due=new Date(ds+'T00:00:00');
-  due.setDate(due.getDate()+(wk?4:CK_GRACE_DAYS+1));
+  due.setDate(due.getDate()+(wk?2:1));
   return due.getTime();
 }
 function ckFixPenaltyTimes(){ /* 自愈：旧版本/提前结算写下的扣分流水，时间戳早于应扣时点 → 只把时间戳校正到应扣时点。
@@ -703,63 +710,24 @@ function ckShift(n){ // 日视图 ±1 天；最多查看今天起 7 天内
   if(ds>ckAddDays(today(),7))return;
   ckDate=ds;ckShow();
 }
-function ckRollbackWrongPenalties(){ // 回滚「修改任务配置后被按新配置重算补扣」的历史扣分（幂等）
-  if(sessionRole!=='parent'||!currentUser||!ad||!ad.records)return 0;
-  var cfg=ckCfg(),cfgT=cfg.t||0;
-  if(!cfgT)return 0;
-  var cfgDay=ckFmtD(new Date(cfgT));
-  var b=ckBucket(),removed=0,ids=[];
-  for(var i=ad.records.length-1;i>=0;i--){
-    var r=ad.records[i];
-    if(!r||String(r.id||'').indexOf('ckm_')!==0)continue;
-    if(r.date>=cfgDay)continue;             /* 只看配置日之前的历史 */
-    if(!(r.timestamp>cfgT))continue;         /* 只看改配置之后才写进去的（=重算误扣） */
-    ad.del=ad.del||{};ad.del['r:'+r.id]=Date.now();
-    ad.records.splice(i,1);
-    ids.push(String(r.id).split('_').pop());
-    removed++;
-  }
-  if(!removed)return 0;
-  /* 清掉这些任务在历史日期上的「已扣」标记，避免再次被判已扣 */
-  for(var ds in b){
-    if(ds==='_cfg'||ds>=cfgDay)continue;
-    var day=b[ds];
-    for(var j=0;j<ids.length;j++){
-      var tid=ids[j];
-      if(day&&day[tid]&&day[tid].m){day[tid].m=0;}
-    }
-  }
-  ckSaveBucket(b);
-  ad.totalPoints=rdSumScore(ad);
-  sd(ad);
-  if(typeof markPendingSync==='function')markPendingSync();
-  return removed;
-}
-function ckMustSweep(now){ // 必打卡结算规则：只有"完全未动"（无家长确认d/无孩子申请c/未扣过m）才扣分；孩子已申请(c)不扣——24h未确认由 ckSweepStale 重置回初始状态，之后由本函数补扣；周末任务(两天共用)扣分时点=该周末周日24点后；now 供测试注入
+function ckMustSweep(now){ // 必打卡结算：任务日 24 点后（次日 00:00）仍未完成即扣分；周末任务(两天共用)在周日 24 点后扣；补做后由 ckClearPenalty 冲抵；now 供测试注入
   now=now||new Date();
   if(!currentUser)return;
   var tds=ckFmtD(now);
-  var cfg0=ckCfg(),tasks=cfg0.tasks,musts=[];
-  var cfgDay=cfg0.t?ckFmtD(new Date(cfg0.t)):''; /* 配置最后修改日 */
-  /* 配置只会影响未来：修改任务前已过去的日子视为定稿，不再按新配置重算（否则改一次任务就批量补扣历史） */
+  var tasks=ckCfg().tasks,musts=[];
   for(var i=0;i<tasks.length;i++){if(tasks[i].must)musts.push(tasks[i])}
   if(!musts.length)return;
   var isWk=function(t){return (t.recur&&t.recur.type==='weekend')||t.type==='weekend'};
   var b=ckBucket(),changed=false,anyPenalty=false;
-  var graceFrom=ckAddDays(tds,-CK_GRACE_DAYS); /* 宽限期起点（含）：这些日期仍可补做，一律不结算 */
   var scan=function(ds){
-    if(cfgDay&&ds<cfgDay)return; /* 历史日期已定稿：不按新配置补扣 */
-    if(ds>=graceFrom)return; /* 宽限期内（今天/昨天/前天）：仍可补做，绝不提前扣分 */
+    if(ds>=tds)return; /* 今天还没过 24 点：不结算 */
     var day=ckTasksFor(ds),ids={},ti;
     for(ti=0;ti<day.length;ti++)ids[day[ti].id]=day[ti];
     for(var m=0;m<musts.length;m++){
       var t=musts[m];
       if(!ids[t.id])continue;
-      if(isWk(t)){
-        /* 周末任务以周六为锚两天共用：周日仍有整天可打卡，扣分统一推迟到该周末周日24点后（=锚周六+2的周一00:00起）；
-           此前（含周六/周日22点的当日结算、历史遍历）一律跳过，防止提前扣 */
-        if(ckFmtD(now)<ckAddDays(ds,4))continue; /* 周末任务宽限 48 小时：周一、周二均可补，周三起才扣 */
-      }
+      if(t.ct&&ds<ckFmtD(new Date(t.ct)))continue; /* 任务创建之前的日子不追扣（新加任务不会倒扣历史） */
+      if(isWk(t)&&ckFmtD(now)<ckAddDays(ds,2))continue; /* 周末任务：周六/周日当天不扣，周日 24 点后才扣 */
       var k=ckKeyFor(ds,t),st=(b[k]&&b[k][t.id])||{},rid=ckPenRid(ds,t.id);
       if(st.d||st.c)continue;
       /* 家长手动删除过这条扣分（墓碑）或已置豁免标记 → 视为豁免：永不自动补扣，并清掉「已扣」标记，界面回到可补做状态 */
@@ -772,7 +740,7 @@ function ckMustSweep(now){ // 必打卡结算规则：只有"完全未动"（无
           var has0=false;
           for(var j0=0;j0<ad.records.length;j0++){if(ad.records[j0].id===rid){has0=true;break}}
           if(!has0){
-            ad.records.push({id:rid,date:ds,timestamp:st.t||Date.now(),type:'down',itemId:'ck_must',name:t.name+'（必打卡未完成）',category:'打卡',score:-(t.pt||CK_PT),note:isWk(t)?'必打卡周末任务宽限至周二24点，逾期未完成自动扣分':'必打卡任务日结束后48小时未完成自动扣分'});
+            ad.records.push({id:rid,date:ds,timestamp:st.t||Date.now(),type:'down',itemId:'ck_must',name:t.name+'（必打卡未完成）',category:'打卡',score:-(t.pt||CK_PT),note:isWk(t)?'必打卡周末任务周日24点后仍未完成，自动扣分':'必打卡任务日24点后仍未完成，自动扣分'});
             ad.totalPoints-=(t.pt||CK_PT);
             markPendingSync();sd(ad); // 静默补记（后台修账，不弹提示避免每次进页面反复提醒）
           }
@@ -786,7 +754,7 @@ function ckMustSweep(now){ // 必打卡结算规则：只有"完全未动"（无
         var has=false;
         for(var j=0;j<ad.records.length;j++){if(ad.records[j].id===rid){has=true;break}}
         if(!has){
-          ad.records.push({id:rid,date:ds,timestamp:Date.now(),type:'down',itemId:'ck_must',name:t.name+'（必打卡未完成）',category:'打卡',score:-(t.pt||CK_PT),note:isWk(t)?'必打卡周末任务宽限至周二24点，逾期未完成自动扣分':'必打卡任务日结束后48小时未完成自动扣分'});
+          ad.records.push({id:rid,date:ds,timestamp:Date.now(),type:'down',itemId:'ck_must',name:t.name+'（必打卡未完成）',category:'打卡',score:-(t.pt||CK_PT),note:isWk(t)?'必打卡周末任务周日24点后仍未完成，自动扣分':'必打卡任务日24点后仍未完成，自动扣分'});
           ad.totalPoints-=(t.pt||CK_PT);
           markPendingSync(); // 防随即 pull 用云端旧账本覆盖刚写的扣分流水
           anyPenalty=true;
@@ -794,11 +762,10 @@ function ckMustSweep(now){ // 必打卡结算规则：只有"完全未动"（无
       }
     }
   };
-  /* 必打卡 24 点规则：当天全天不扣（跨过 24 点的次日起才算超时）。过去 7 天主动补扫
-     （不依赖 bucket 键存在——孩子连续多天未打卡/未开应用也能正确补扣）；更早且有键的历史由下方遍历兜底 */
-  /* 任务日结束后 48 小时内不扣分（对应 3 个日历日：任务日 + 后两天都可补做） */
-  for(var bwd=CK_GRACE_DAYS+1;bwd<=CK_GRACE_DAYS+7;bwd++)scan(ckAddDays(tds,-bwd));
-  for(var k2 in b){if(k2!=='_cfg'&&k2<graceFrom)scan(k2)}
+  /* 当天 24 点后起算：过去 7 天主动补扫（不依赖 bucket 键存在——孩子连续多天未打卡/未开应用也能正确补扣）；
+     更早且有键的历史由下方遍历兜底 */
+  for(var bwd=1;bwd<=7;bwd++)scan(ckAddDays(tds,-bwd));
+  for(var k2 in b){if(k2!=='_cfg'&&k2!=='_blind'&&k2<tds)scan(k2)}
   /* 周末任务兜底：bucket 可能没有周末键（孩子整周末没打卡），周一~周五主动补扫上一个周六锚键 */
   var dow=now.getDay();
   if(dow>=1&&dow<=5)scan(ckAddDays(tds,-((dow+1)%7)));
@@ -814,8 +781,6 @@ function ckShow(){
      30 秒内已拉过则本地状态新鲜，直接结算。 */
   if(Date.now()-ckPullAt>30000){ckPullAt=Date.now();ckSyncPull(function(){ckSweepStale();ckMustSweep();ckReconcileAwards()})}
   else{ckSweepStale();ckMustSweep();ckReconcileAwards()}
-  var rb=ckRollbackWrongPenalties();
-  if(rb>0)toast('已回滚 '+rb+' 条因修改任务产生的历史误扣','ok');
   ckFixPenaltyTimes(); /* 旧版本遗留提前扣分：静默把时间戳校正到应扣时点（不删流水、不弹提示、幂等） */
   var fd=ckFixAwardDates(); /* 历史遗留：补做昨天/前天的任务，积分曾被记到确认当天，这里归回任务所属日 */
   if(fd>0)toast('已把 '+fd+' 条打卡积分归到任务当天日期','ok');
@@ -844,17 +809,17 @@ function ckShow(){
     var sm=CK_SUBJ[t.subj]||CK_SUBJ.other;
     var note=t.zw?ckZwText(ckDate):(t.note||'');
     var bd=st.d?'#B9DDB2':(st.c?'#E8D49A':sm.bd); // 已完成绿描边 / 待确认黄描边 / 学科本色
-    if(t.must)note+=(note?' · ':'')+'必打卡，48小时内未完成将扣分';
+    if(t.must)note+=(note?' · ':'')+'必打卡，24点前未完成将扣分';
     var mustPending=t.must&&!st.d&&!st.m&&!st.x; // 必打卡且未完成未扣分（也没被删除扣分豁免）：描边加重区分
     var editable=ckEditable(ckDate); // 今天与前一天：可正常操作，得分与当天一致
     var expired=!editable&&!st.d&&!st.c; // 更早的日期仍未打卡（无家长确认也无孩子申请）：过期未打卡，只能用补卡
-    var penalized=!!(st.m&&!st.d&&!editable&&!st.x); // 已扣分且未豁免：显示「已扣X分」，家长可点掉
+    var penalized=!!(st.m&&!st.d&&!st.x); // 已扣分且未豁免：显示「已扣X分」，家长可点掉（补做后自动冲抵）
     var penPts=t.pt||CK_PT;
     if(penalized&&ad&&ad.records){ // 显示实际扣掉的分数（配置改过分值时以流水为准）
       for(var pi=0;pi<ad.records.length;pi++){var pr=ad.records[pi];if(pr&&pr.id===ckPenRid(k,t.id)){penPts=Math.abs(pr.score||0)||penPts;break}}
     }
     var ptChip=penalized
-      ?'<span class="ck-min ck-pen"'+(sessionRole==='parent'?' onclick="ckDelPenalty(\''+k+'\',\''+t.id+'\')" title="点击删除这条必打卡扣分（总分加回，且不再自动补扣）"':' title="必打卡任务日结束后48小时未完成，已扣分"')+'>已扣'+penPts+'分'+(sessionRole==='parent'?' ✕':'')+'</span>'
+      ?'<span class="ck-min ck-pen"'+(sessionRole==='parent'?' onclick="ckDelPenalty(\''+k+'\',\''+t.id+'\')" title="点击删除这条必打卡扣分（总分加回，且不再自动补扣）"':' title="必打卡任务当天24点前未完成，已扣分"')+'>已扣'+penPts+'分'+(sessionRole==='parent'?' ✕':'')+'</span>'
       :'<span class="ck-min">+'+(t.pt||CK_PT)+'分</span>';
     html+='<div class="ck-item'+(mustPending?' must-pending':'')+'" style="background:'+sm.bg+';border-color:'+bd+'">'
       +'<div class="ck-i-l"><div class="ck-nm"><span class="ck-subj" style="background:'+sm.c+'">'+sm.n+'</span>'+escHtml(t.name)+(t.must?'<span class="ck-mustb">必打卡</span>':'')+(t.min?'<span class="ck-min">'+t.min+'min</span>':'')+ptChip+'</div>'
@@ -875,7 +840,7 @@ function ckShow(){
     html+='</div>';
   }
   host.innerHTML=html;
-  var tipTxt='每日打卡完成获得相应积分，48小时内必打卡任务未打卡完成将会扣除相应积分，补卡得一半积分。';
+  var tipTxt='每日打卡完成获得相应积分，当天24点前未完成必打卡任务将扣除相应积分，补做后自动加回，补卡得一半积分。';
   document.getElementById('ckTip').innerHTML='<span>'+tipTxt+'</span>'+syncHtml
     +(sessionRole==='parent'?'<button class="ck-cfg-btn" onclick="ckCfgOpen()">管理任务</button>':'');
 }
@@ -896,7 +861,7 @@ function ckCfgRender(){
   for(var i=0;i<tasks.length;i++){
     var t=tasks[i],sm=CK_SUBJ[t.subj]||CK_SUBJ.other,oi=raw.indexOf(t); /* 原数组下标：编辑/删除按原始索引操作 */
     var note=t.zw?'备注：按作文三阶段计划自动显示':(t.note||'');
-    if(t.must)note+=(note?' · ':'')+'必打卡，48小时内未完成将扣分';
+    if(t.must)note+=(note?' · ':'')+'必打卡，24点前未完成将扣分';
     html+='<div class="ck-cfg-row">'
       +'<div class="ck-cfg-i"><div class="ck-nm"><span class="ck-subj" style="background:'+sm.c+'">'+sm.n+'</span>'+escHtml(t.name)+(t.must?'<span class="ck-mustb">必打卡</span>':'')+(t.min?'<span class="ck-min">'+t.min+'min</span>':'')+'<span class="ck-min">+'+(t.pt||CK_PT)+'分</span></div>'
       +'<div class="ck-zw">'+escHtml(ckRecurDesc(t))+(note?' · '+escHtml(note):'')+'</div></div>'
@@ -974,7 +939,7 @@ function ckCfgSubmit(idx){
   var note=document.getElementById('ckfNote').value.trim();
   var must=document.getElementById('ckfMust').value==='1'?1:0;
   var tasks=ckCfg().tasks;
-  var t=idx>=0?tasks[idx]:{id:'t'+Date.now()};
+  var t=idx>=0?tasks[idx]:{id:'t'+Date.now(),ct:Date.now()}; /* ct=任务创建时间：早于它创建的日子不追扣 */
   t.name=name;t.subj=subj;t.recur=recur;t.min=min;t.pt=pt;t.note=note;t.must=must;
   delete t.sub;delete t.type;delete t.rot;delete t.zw; // 统一为新结构
   if(!note&&idx>=0&&tasks[idx].zw)t.zw=1; // 原动态作文任务且备注留空 → 保留按计划自动显示

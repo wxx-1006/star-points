@@ -24,13 +24,13 @@ test('必打卡：当天 23:50 尚未过完时不扣分（24 点规则）', asyn
   assert.notEqual(st.m, 1, '当天未过完不应标记扣分');
 });
 
-test('必打卡：次日仍在宽限期，不扣昨天的分（允许补做）', async () => {
+test('必打卡：跨过 24 点（次日 00:00 起）未完成即扣分', async () => {
   const w = await setup();
   const dsY = w.ckAddDays(w.today(), -1);
-  w.ckMustSweep(new Date(w.today() + 'T23:50:00')); /* 今天全天：昨天仍是宽限期 */
+  w.ckMustSweep(new Date(w.today() + 'T00:30:00')); /* 昨天 24 点已过 */
   const st = (w.ckBucket()[dsY] || {})['6'] || {};
-  assert.notEqual(st.m, 1, '宽限期内不应扣昨天未完成的分');
-  assert.equal(w.ad.records.filter((r) => r.id === 'ckm_' + dsY + '_6').length, 0);
+  assert.equal(st.m, 1, '昨天未完成 → 已扣');
+  assert.equal(w.ad.records.filter((r) => r.id === 'ckm_' + dsY + '_6').length, 1);
 });
 
 test('必打卡：任务日结束满 48 小时（第 3 天）才扣分（流水日期=任务所属日）', async () => {
@@ -228,7 +228,7 @@ test('自愈：提前扣分的流水只校正时间戳（不删流水、不动�
   const w = await setup();
   const dsO = w.ckAddDays(w.today(), -5); /* 5 天前：应扣时点已过，属于旧版本提前写下的扣分 */
   w.ad.records.push({
-    id: 'ckm_' + dsO + '_6', date: dsO, timestamp: new Date(dsO + 'T22:00:00').getTime(), /* 旧版本当天 22 点就扣了 */
+    id: 'ckm_' + dsO + '_6', date: dsO, timestamp: new Date(dsO + 'T06:00:00').getTime(), /* 任务日当天就扣了（早于次日 0 点） */
     type: 'down', itemId: 'ck_must', name: '提前扣分', category: '打卡', score: -5
   });
   w.ad.totalPoints = -5;
@@ -242,14 +242,14 @@ test('自愈：提前扣分的流水只校正时间戳（不删流水、不动�
   assert.equal(w.ad.records.length, 1, '流水保留（删了会被云端旧副本复活 → 反复弹提示）');
   assert.equal(w.ad.totalPoints, -5, '总分不变');
   const due = new Date(dsO + 'T00:00:00');
-  due.setDate(due.getDate() + 3);
+  due.setDate(due.getDate() + 1); /* 任务日 24 点后 */
   assert.equal(w.ad.records[0].timestamp, due.getTime(), '时间戳校正到应扣时点');
   assert.equal(w.ckFixPenaltyTimes(), 0, '幂等：重复执行不再改动');
 });
 
-test('自愈：宽限期内（还没到应扣时点）的流水本次不动', async () => {
+test('自愈：还没到应扣时点（今天的任务）的流水本次不动', async () => {
   const w = await setup();
-  const dsP = w.ckAddDays(w.today(), -2); /* 前天：应扣时点=明天 0 点，还没到 */
+  const dsP = w.today(); /* 今天：应扣时点=明天 0 点，还没到 */
   w.ad.records.push({
     id: 'ckm_' + dsP + '_6', date: dsP, timestamp: Date.now() - 30 * 3600000,
     type: 'down', itemId: 'ck_must', name: '提前扣分', category: '打卡', score: -5
@@ -369,41 +369,26 @@ test('满勤盲盒：孩子端不能抽（只能提示家长）', async () => {
   assert.equal(w.ad.records.filter((r) => r.itemId === 'ck_blindbox').length, 0);
 });
 
-test('修改任务配置不影响历史：配置日之前的日期不再按新配置补扣', async () => {
+test('新加任务不追扣历史：任务创建日之前的日子不结算', async () => {
   const w = await setup();
-  w.localStorage.setItem('sp_ck__' + PHONE, JSON.stringify({ _cfg: { tasks: TASKS, t: Date.now() } })); /* 今天刚改配置 */
-  w.ckMustSweep(new Date(w.today() + 'T00:30:00')); /* 尝试结算昨天 */
+  const ds3 = w.ckAddDays(w.today(), -3);
+  /* 今天才创建的任务：3 天前还不存在这个任务 */
+  w.localStorage.setItem('sp_ck__' + PHONE, JSON.stringify({ _cfg: { tasks: [{ ...TASKS[0], ct: Date.now() }], t: Date.now() } }));
+  w.ckMustSweep(new Date(w.today() + 'T00:30:00'));
+  const st = (w.ckBucket()[ds3] || {})['6'] || {};
+  assert.notEqual(st.m, 1, '创建日之前不追扣');
+  assert.equal(w.ad.records.length, 0, '不应倒扣历史');
+});
+
+test('老任务（无创建时间字段）照常结算，不受改配置影响', async () => {
+  const w = await setup();
+  /* 改过配置（t=今天），但任务本身早就存在（无 ct）→ 昨天的未完成照扣 */
+  w.localStorage.setItem('sp_ck__' + PHONE, JSON.stringify({ _cfg: { tasks: TASKS, t: Date.now() } }));
   const dsY = w.ckAddDays(w.today(), -1);
+  w.ckMustSweep(new Date(w.today() + 'T00:30:00'));
   const st = (w.ckBucket()[dsY] || {})['6'] || {};
-  assert.notEqual(st.m, 1, '历史日期不应被新配置重算');
-  assert.equal(w.ad.records.length, 0, '不应补扣历史');
-});
-
-test('回滚误扣：改配置后补扣的历史流水被删除且总分恢复', async () => {
-  const w = await setup();
-  const cfgT = Date.now() - 60000; /* 1 分钟前改的配置 */
-  w.localStorage.setItem('sp_ck__' + PHONE, JSON.stringify({ _cfg: { tasks: TASKS, t: cfgT } }));
-  const dsY = w.ckAddDays(w.today(), -1);
-  w.ad.records.push({ id: 'ckm_' + dsY + '_6', date: dsY, timestamp: cfgT + 30000, type: 'down', itemId: 'ck_must', name: '误扣', category: '打卡', score: -5 });
-  w.ad.records.push({ id: 'ok1', date: w.today(), timestamp: 1, type: 'up', category: '学习', name: '正常加分', score: 20 });
-  w.ad.totalPoints = 15;
-  const n = w.ckRollbackWrongPenalties();
-  assert.equal(n, 1, '应回滚 1 条误扣');
-  assert.equal(w.ad.records.filter((r) => r.id === 'ckm_' + dsY + '_6').length, 0, '误扣流水已删除');
-  assert.equal(w.ad.totalPoints, 20, '总分恢复');
-});
-
-test('回滚误扣：配置日之前就存在的合法扣分不动', async () => {
-  const w = await setup();
-  const cfgT = Date.now();
-  w.localStorage.setItem('sp_ck__' + PHONE, JSON.stringify({ _cfg: { tasks: TASKS, t: cfgT } }));
-  const dsOld = w.ckAddDays(w.today(), -5);
-  /* 合法扣分：产生于配置修改之前 */
-  w.ad.records.push({ id: 'ckm_' + dsOld + '_6', date: dsOld, timestamp: cfgT - 86400000, type: 'down', itemId: 'ck_must', name: '合法扣分', category: '打卡', score: -5 });
-  w.ad.totalPoints = -5;
-  const n = w.ckRollbackWrongPenalties();
-  assert.equal(n, 0, '不应回滚旧扣分');
-  assert.equal(w.ad.records.length, 1);
+  assert.equal(st.m, 1, '老任务照常扣分');
+  assert.equal(w.ad.records.filter((r) => r.id === 'ckm_' + dsY + '_6').length, 1);
 });
 
 test('日历：可翻上/下月，点日期后任务列表跟随该日期', async () => {
@@ -836,18 +821,18 @@ test('宽限期渲染：孩子端昨天显示「我已完成」，前天显示�
   assert.ok(xHtml.includes('过期未打卡'), '孩子端超出宽限期才显示过期未打卡');
 });
 
-/* ===== 48 小时宽限：扣分不提前，补做可冲抵已扣分 ===== */
+/* ===== 24 点规则：跨过 24 点即扣，补做可冲抵已扣分 ===== */
 
-test('48 小时宽限：前天任务仍不扣分（任务日结束后未满 48 小时）', async () => {
+test('24 点规则：前天的任务已扣分（跨过 24 点）', async () => {
   const w = await setup();
   const dsP = w.ckAddDays(w.today(), -2);
-  w.ckMustSweep(new Date(w.today() + 'T23:50:00'));
+  w.ckMustSweep(new Date(w.today() + 'T00:30:00'));
   const st = (w.ckBucket()[dsP] || {})['6'] || {};
-  assert.notEqual(st.m, 1, '前天的必打卡不应被扣（仍在 48 小时内）');
-  assert.equal(w.ad.records.filter((r) => r.id === 'ckm_' + dsP + '_6').length, 0, '前天不应产生扣分流水');
+  assert.equal(st.m, 1, '前天的必打卡已跨过 24 点 → 扣分');
+  assert.equal(w.ad.records.filter((r) => r.id === 'ckm_' + dsP + '_6').length, 1, '应有扣分流水');
 });
 
-test('48 小时宽限：前天任务家长确认，得全分', async () => {
+test('24 点规则：前天任务家长确认，仍得全分且扣分冲抵', async () => {
   const w = await setup();
   const dsP = w.ckAddDays(w.today(), -2);
   w.ckDate = dsP;
@@ -899,19 +884,21 @@ test('扣分冲抵：补卡（超出宽限期）同样撤销扣分', async () =>
   assert.equal(w.ad.totalPoints, 12, '总分 = 补卡 2 + 撤销扣分 5 + 必打卡档 10');
 });
 
-test('扣分冲抵：宽限期内渲染不显示「已扣」，避免误以为已被罚', async () => {
+test('扣分显示：已扣分即使在可补做窗口内也要显示「已扣X分」（可点掉）', async () => {
   const w = await setup();
   const dsP = w.ckAddDays(w.today(), -2);
   const b = w.ckBucket();
   b[dsP] = b[dsP] || {};
   b[dsP]['6'] = { c: 0, d: 0, r: 0, m: 1, t: Date.now() };
   w.ckSaveBucket(b);
+  w.ad.records.push({ id: 'ckm_' + dsP + '_6', date: dsP, timestamp: Date.now(), type: 'down', itemId: 'ck_must', name: '必打卡任务（必打卡未完成）', category: '打卡', score: -5 });
+  w.ad.totalPoints = -5;
   w.ckPullAt = Date.now();
   w.ckDate = dsP;
   w.ckShow();
   const html = w.document.getElementById('ckList').innerHTML;
-  assert.ok(!html.includes('已扣'), '宽限期内不显示已扣标签');
-  assert.ok(html.includes('+5分'), '显示正常分值');
+  assert.ok(html.includes('已扣5分'), '显示已扣分，家长可点 ✕ 删除');
+  assert.ok(html.includes('确认完成'), '同时仍可补做（补做后自动冲抵）');
 });
 
 /* ===== 流水日期：补做昨天/前天的任务，积分算在任务所属日，不算到今天 ===== */
@@ -968,8 +955,10 @@ test('自愈：非打卡流水（手动记录/补卡）日期不受影响', asyn
 
 test('周末任务：周日完成记周日（同一周末），周末外补做才归周六', async () => {
   const w = await setup();
-  const sat = w.ckAddDays(w.today(), -6);
-  const sun = w.ckAddDays(w.today(), -5);
+  /* 取最近一个真实的周六/周日，避免用例随「今天是星期几」飘 */
+  const dow = new Date(w.today() + 'T00:00:00').getDay();
+  const sun = w.ckAddDays(w.today(), -((dow + 7) % 7)); /* 最近一个周日（今天是周日则为今天） */
+  const sat = w.ckAddDays(sun, -1);
   const b = w.ckBucket();
   b._cfg = { tasks: [{ id: 'w1', name: '周末阅读', subj: 'chinese', must: 0, pt: 5, recur: { type: 'weekend' } }], t: Date.now() - 30 * 86400000 };
   b[sat] = { w1: { c: 1, d: 1, r: 0, dd: sun, t: Date.now() } };
@@ -978,8 +967,19 @@ test('周末任务：周日完成记周日（同一周末），周末外补做�
   w.ckAward(sat, 'w1');
   const rec = w.ad.records.find((r) => r.id === 'ck_' + sat + '_w1');
   assert.equal(rec.date, sun, '周日完成的周末任务记周日');
-});
 
+  /* 周末之外补做（如周三才确认）→ 归周六锚点 */
+  const w2 = await setup();
+  const b2 = w2.ckBucket();
+  b2._cfg = b._cfg;
+  const sat2 = w2.ckAddDays(w2.today(), -6);
+  const ddOutside = w2.ckAddDays(sat2, 3); /* 周六 +3 = 周二，肯定不在同一周末 */
+  b2[sat2] = { w1: { c: 1, d: 1, r: 0, dd: ddOutside, t: Date.now() } };
+  w2.ckSaveBucket(b2);
+  w2.ckAward(sat2, 'w1');
+  const rec2 = w2.ad.records.find((r) => r.id === 'ck_' + sat2 + '_w1');
+  assert.equal(rec2.date, sat2, '周末外补做 → 记周六锚点');
+});
 test('周末任务：周末之外才补做（如周一确认），归到周六锚点', async () => {
   const w = await setup();
   const sat = w.ckAddDays(w.today(), -6);
@@ -990,4 +990,26 @@ test('周末任务：周末之外才补做（如周一确认），归到周六�
   w.ckAward(sat, 'w1');
   const rec = w.ad.records.find((r) => r.id === 'ck_' + sat + '_w1');
   assert.equal(rec.date, sat, '不在同一周末内 → 记周六锚点');
+});
+
+/* ===== 并发推送：孩子端抽盲盒时 ckShow 会抢先触发一次推送，不能因此误报「同步失败」 ===== */
+
+test('同步推送并发：忙中再调用复用同一个 Promise，不返回假失败', async () => {
+  const w = await setup('kid');
+  w.localStorage.setItem('sp_ck_sync_pending', '1');
+  let release = null;
+  w.fetch = (url, opts) => {
+    if (opts && opts.method === 'PUT') {
+      return new Promise((res) => { release = () => res({ ok: true, status: 200, json: async () => ({}) }); });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: async () => ({ sha: 's1', content: Buffer.from('{}').toString('base64') }) });
+  };
+  const p1 = w.ckSyncPush();
+  const p2 = w.ckSyncPush(); /* 进行中：必须复用同一个 Promise */
+  assert.equal(p1, p2, '应复用进行中的 Promise');
+  await sleep(60);
+  assert.ok(release, 'PUT 已发出');
+  release();
+  assert.equal(await p2, true, '真实结果应为成功');
+  assert.equal(w.localStorage.getItem('sp_ck_sync_pending'), null, '成功后清除待推标记');
 });
