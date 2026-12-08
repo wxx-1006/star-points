@@ -312,6 +312,16 @@ function ckConfirmBlindLater(pts,at){ /* 抽完后的静默复核：GitHub 读�
   }
   setTimeout(check,5000);
 }
+function ckBlindAwarded(w){ /* 本周盲盒是否已入账：按 id 前缀 + itemId 判断。
+   不能再用「id 精确等于 ckb_<周>」——同一周抽两次会撞 id，合并时按 id 去重会吞掉一条（11-21 与 11-23 两条 ckb_2026-W48 就是这么丢的） */
+  if(!ad||!ad.records||!w)return false;
+  var pre='ckb_'+w;
+  for(var i=0;i<ad.records.length;i++){
+    var r=ad.records[i];
+    if(r&&r.itemId==='ck_blindbox'&&String(r.id||'').indexOf(pre)===0)return true;
+  }
+  return false;
+}
 function ckBlindboxOpen(){ // 抽盲盒：家长端直接写账本；孩子端写打卡桶标记（孩子端不写账本），家长端加载时自动兑现成积分
   if(!sessionRole||!currentUser){toast('请先登录','err');return}
   if(!ckLastWeekFull()){toast('上周未全勤，暂无盲盒','err');return}
@@ -345,7 +355,7 @@ function ckBlindboxOpen(){ // 抽盲盒：家长端直接写账本；孩子端�
     });
     return;
   }
-  ad.records.push({id:'ckb_'+w,date:today(),timestamp:now,type:'up',itemId:'ck_blindbox',name:nm,category:'打卡',score:pts,note:'上周全勤盲盒（'+nm+'）'});
+  ad.records.push({id:'ckb_'+w+'_'+now,date:today(),timestamp:now,type:'up',itemId:'ck_blindbox',name:nm,category:'打卡',score:pts,note:'上周全勤盲盒（'+nm+'）'});
   ad.ckBlindWeek=w;
   ad.ckBlindAt=now;
   sd(ad);
@@ -675,12 +685,11 @@ function ckReconcileAwards(){ // 自愈：打卡状态已确认加分、但账�
   var b=ckBucket(),changed=false,ds,id,reAdd=0,tp0=ad.totalPoints||0;
   /* —— 兑现孩子端自己抽的盲盒：孩子端只写打卡桶 _blind，家长端在这里补写账本流水（幂等）—— */
   var bm=b._blind;
-  if(bm&&bm.pts>0){
+  if(bm&&typeof bm.pts==='number'&&bm.pts>0){ /* 旧版合并 bug 会把 _blind 写成任务状态对象，必须挡掉 */
     var bwk=ckWeekTag(); /* 周码以家长端为准：孩子设备时钟/周码算错也不会落到别的周，更不会因 id 撞上周记录而漏兑现 */
-    var bid='ckb_'+bwk,hasB=false;
-    for(var bi=0;bi<ad.records.length;bi++){if(ad.records[bi]&&ad.records[bi].id===bid){hasB=true;break}}
-    if(!hasB){
-      ad.records.push({id:bid,date:today(),timestamp:bm.at||Date.now(),type:'up',itemId:'ck_blindbox',name:bm.name||('+'+bm.pts+' 分'),category:'打卡',score:bm.pts,note:'上周全勤盲盒（孩子端抽中，家长端兑现）'});
+    var bat=bm.at||Date.now();
+    if(!ckBlindAwarded(bwk)){
+      ad.records.push({id:'ckb_'+bwk+'_'+bat,date:today(),timestamp:bat,type:'up',itemId:'ck_blindbox',name:bm.name||('+'+bm.pts+' 分'),category:'打卡',score:bm.pts,note:'上周全勤盲盒（孩子端抽中，家长端兑现）'});
       ad.totalPoints+=bm.pts;changed=true;reAdd++;
     }
     if(!ad.ckBlindAt||(bm.at||0)>ad.ckBlindAt){ad.ckBlindAt=bm.at||Date.now();ad.ckBlindWeek=bwk;changed=true;}

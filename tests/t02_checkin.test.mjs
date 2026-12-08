@@ -1060,7 +1060,7 @@ test('孩子端盲盒兑现：周码以家长端为准，且幂等', async () =>
   w.ckSaveBucket(b);
 
   w.ckReconcileAwards();
-  const rec = w.ad.records.find((r) => r.id === 'ckb_' + w.ckWeekTag());
+  const rec = w.ad.records.find((r) => String(r.id).startsWith('ckb_' + w.ckWeekTag()) && r.itemId === 'ck_blindbox');
   assert.ok(rec && rec.score === 8, '按家长端本周入账');
   assert.equal(w.ad.totalPoints, 8, '积分到账');
   assert.ok(w.ad.ckBlindAt > 0, '记录已抽时间戳，双端状态一致');
@@ -1106,4 +1106,30 @@ test('孩子端整页刷新：商城总积分跟随最新数据（不再停在�
   w.ad.totalPoints = 37;
   w.renderAll(w.ad);
   assert.equal(el.textContent, '37', '刷新后与云端一致');
+});
+
+
+/* ===== 盲盒记录 id 必须唯一：同一周两笔不能撞 id（撞了合并时会被按 id 去重吞掉一条） ===== */
+
+test('盲盒入账 id 带时间戳，同周两笔不撞 id、合并后都保留', async () => {
+  const w = await setup();
+  const wk = w.ckWeekTag();
+  w.ad.records.push({ id: 'ckb_' + wk + '_1000', date: w.today(), timestamp: 1000, type: 'up', itemId: 'ck_blindbox', name: '+10 分', category: '打卡', score: 10 });
+  w.ad.records.push({ id: 'ckb_' + wk + '_2000', date: w.today(), timestamp: 2000, type: 'up', itemId: 'ck_blindbox', name: '+5 分', category: '打卡', score: 5 });
+  w.ad.totalPoints = 15;
+
+  const merged = w.mergeAccountData(w.ad, JSON.parse(JSON.stringify(w.ad))).data;
+  assert.equal(merged.records.filter((r) => r.itemId === 'ck_blindbox').length, 2, '两笔都保留');
+  assert.equal(merged.totalPoints, 15);
+});
+
+test('本周已入账判断：前缀兼容旧 id（ckb_<周>）与新 id（ckb_<周>_<时间戳>）', async () => {
+  const w = await setup();
+  const wk = w.ckWeekTag();
+  w.ad.records.push({ id: 'ckb_' + wk, date: w.today(), timestamp: 1, type: 'up', itemId: 'ck_blindbox', name: '+5 分', category: '打卡', score: 5 });
+  assert.equal(w.ckBlindAwarded(wk), true, '旧格式也算已入账');
+
+  w.ad.records = [{ id: 'ckb_' + wk + '_999', date: w.today(), timestamp: 999, type: 'up', itemId: 'ck_blindbox', name: '+5 分', category: '打卡', score: 5 }];
+  assert.equal(w.ckBlindAwarded(wk), true, '新格式也算已入账');
+  assert.equal(w.ckBlindAwarded('1999-W01'), false, '别的周不算');
 });
