@@ -295,6 +295,23 @@ function ckBlindPoolSave(){
   ad.ckBlindPool=pool;sd(ad);ckBlindPoolRender();
   toast('盲盒奖励已保存（共 '+pool.length+' 项）','ok');
 }
+function ckConfirmBlindLater(pts,at){ /* 抽完后的静默复核：GitHub 读接口有缓存，刚写完立刻读常拿到旧快照，
+     所以这里只做「隔几秒再确认一次」，确认不到就补推，绝不因此给用户报假失败 */
+  var tries=0;
+  function check(){
+    tries++;
+    ghApiGet(GH_CK_API).then(function(g){
+      var u=(g&&g.obj&&g.obj[currentUser])||{},rb=u._blind;
+      if(rb&&rb.pts===pts&&(rb.at||0)>=at-2000)return; /* 云端已确认 */
+      if(ckLastPushSHA&&g&&g.sha&&g.sha!==ckLastPushSHA)return; /* 读到的还是旧快照（缓存）→ 无法判断，交给下次推送 */
+      if(tries>=2)return;
+      markCkPending(); /* 本地标记保留：下次进页面/切前台会自动补推，家长端按周幂等不会重复给分 */
+      setTimeout(function(){ckSyncPush()},4000);
+      setTimeout(check,12000);
+    }).catch(function(){});
+  }
+  setTimeout(check,5000);
+}
 function ckBlindboxOpen(){ // 抽盲盒：家长端直接写账本；孩子端写打卡桶标记（孩子端不写账本），家长端加载时自动兑现成积分
   if(!sessionRole||!currentUser){toast('请先登录','err');return}
   if(!ckLastWeekFull()){toast('上周未全勤，暂无盲盒','err');return}
@@ -323,19 +340,8 @@ function ckBlindboxOpen(){ // 抽盲盒：家长端直接写账本；孩子端�
         if(/HTTP (401|403)/.test(ckSyncErr))ckTokOpen(); /* 令牌无效/无权限：直接引导重填，否则永远推不上去 */
         return;
       }
-      /* 回读校验：确认云端真的存下了这次抽取结果，杜绝「提示抽到了、云端却没有」的假成功 */
-      ghApiGet(GH_CK_API).then(function(g){
-        var u=(g&&g.obj&&g.obj[currentUser])||{},rb=u._blind;
-        if(rb&&rb.pts===pts&&(rb.at||0)>=now-2000){
-          toast('🎁 抽到「'+nm+'」！家长端打开后会看到积分','ok');
-        }else{
-          markCkPending();
-          toast('抽取结果没能写进云端，请再点一次（结果已存本机，会自动重试）','err');
-        }
-      }).catch(function(){
-        markCkPending(); /* 回读失败但推送可能已成功：保留待推，下次自动重试（不会重复给分，家长端按周幂等） */
-        toast('🎁 抽到「'+nm+'」！已提交，家长端联网后到账','ok');
-      });
+      toast('🎁 抽到「'+nm+'」！已同步，家长端打开后到账','ok');
+      ckConfirmBlindLater(pts,now); /* 后台静默复核：只用于补推，不再用它否定已经成功的推送 */
     });
     return;
   }
@@ -409,7 +415,7 @@ function ckSweepStale(){ // 孩子申请（待家长确认）超过 24 小时未
 // —— 云同步（sync-checkin.json，双端可推；未配置 token 时静默跳过）——
 var GH_CK_API='https://api.github.com/repos/'+GH_REPO+'/contents/sync-checkin.json';
 var CK_PENDING_KEY='sp_ck_sync_pending';
-var ckSyncSHA='',ckSyncTimer=null,ckSyncBusy=false,ckSyncErr='',ckCloudCnt=-1,ckSyncPromise=null;
+var ckSyncSHA='',ckSyncTimer=null,ckSyncBusy=false,ckSyncErr='',ckCloudCnt=-1,ckSyncPromise=null,ckLastPushSHA='';
 function ckDateKeys(o){var n=0,k;if(!o||typeof o!=='object')return 0;for(k in o)if(k!=='_cfg'&&k!=='_blind')n++;return n}
 function markCkPending(){try{localStorage.setItem(CK_PENDING_KEY,'1')}catch(e){}}
 function clearCkPending(){try{localStorage.removeItem(CK_PENDING_KEY)}catch(e){}}
@@ -440,6 +446,7 @@ function ckSyncPush(){ // 返回 Promise<boolean>：推成功 true；无 token/�
     }
   }).then(function(res){
     ckSyncBusy=false;ckSyncPromise=null;
+    ckLastPushSHA=(res&&res.sha)||'';
     if(res.ok){ckSyncErr='';clearCkPending();ckCloudCnt=ckDateKeys(res.merged)}
     else{markCkPending();ckSyncErr=res.code?('同步失败（HTTP '+res.code+(res.msg?'：'+res.msg:'')+'）'):'网络异常，稍后自动重试'}
     if(curTab==='checkin')ckShow();

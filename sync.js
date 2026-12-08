@@ -174,7 +174,8 @@ function ghApiGet(api){
 function ghApiPut(api,obj,sha,msg){
   return fetch(api,{method:'PUT',headers:{'Authorization':'token '+getSyncToken(),'Content-Type':'application/json'},body:ghPutBody(msg,utf8ToB64(JSON.stringify(obj)),sha)})
     .then(function(r){
-      if(r.ok)return {ok:true,code:200,msg:''};
+      if(r.ok)return r.json().then(function(j){return {ok:true,code:200,msg:'',sha:(j&&j.content&&j.content.sha)||''}})
+        .catch(function(){return {ok:true,code:200,msg:'',sha:''}});
       return r.json().then(function(j){return {ok:false,code:r.status,msg:(j&&j.message)||''}})
         .catch(function(){return {ok:false,code:r.status,msg:''}});
     });
@@ -189,7 +190,7 @@ function syncChannelPush(opts){
       var remoteAll=g.obj||{};
       var m=opts.merge(opts.local?opts.local():null,remoteAll)||{};
       return ghApiPut(opts.api,m.all,g.sha,opts.msg).then(function(p){
-        if(p.ok)return {ok:true,code:200,msg:'',merged:m.merged,extra:m};
+        if(p.ok)return {ok:true,code:200,msg:'',sha:p.sha||'',merged:m.merged,extra:m};
         if(p.code===409&&tries<(opts.maxRetry||3))return attempt(); /* sha 冲突：重新拉最新内容合并后再推 */
         return {ok:false,code:p.code,msg:p.msg,merged:m.merged,extra:m};
       });
