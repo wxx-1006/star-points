@@ -251,6 +251,11 @@ function renderSettings(){
   document.getElementById('upCnt').textContent=ad.upItems.length+' 项';
   document.getElementById('downCnt').textContent=ad.downItems.length+' 项';
   document.getElementById('shopCnt').textContent=ad.shopItems.length+' 项';
+  /* 愿望回填：否则保存后刷新/重开设置页输入框是空的，家长端看不到自己设过的目标 */
+  var wc2=ad.wish||{};
+  var wni=document.getElementById('wishName'), wci=document.getElementById('wishCost');
+  if(wni&&document.activeElement!==wni)wni.value=wc2.name||'';
+  if(wci&&document.activeElement!==wci)wci.value=wc2.cost||'';
   renderSyncSettings();
   // 家长 PIN 状态行
   var ps=document.getElementById('pinStateLine');
