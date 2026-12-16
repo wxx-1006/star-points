@@ -435,7 +435,11 @@ function ckMergeAll(a,b,mode){ // 双端合并：d/r 逐字段取大（完成/�
       var x=out[ds][tid],y=b[ds][tid];
       if(!x){out[ds][tid]=y;continue}
       var nb=((y.t||0)>=(x.t||0))?y:x; // c 取较新操作的一侧；d/r/m 仍取大，防止旧申请覆盖已确认状态
-      out[ds][tid]={c:nb.c||0,d:Math.max(x.d||0,y.d||0),r:Math.max(x.r||0,y.r||0),m:Math.max(x.m||0,y.m||0),x:Math.max(x.x||0,y.x||0),dd:nb.dd||0,t:Math.max(x.t||0,y.t||0)}; /* dd 随较新侧（实际完成日）；x=家长已删除该扣分（豁免）标记，只进不退 */
+      var mx=Math.max(x.m||0,y.m||0), xx=Math.max(x.x||0,y.x||0);
+      /* x=豁免（家长已删除该扣分，只进不退）：有豁免时 m 必须归 0。
+         否则 max(m) 让 m=1 永远合并不回来，ckMustSweep 每次都要把 m 清 0 并改 t → 无限推送循环
+         （实测 12-16 14:04 起云端每 6 秒一次 ck-sync，只改 t）。 */
+      out[ds][tid]={c:nb.c||0,d:Math.max(x.d||0,y.d||0),r:Math.max(x.r||0,y.r||0),m:xx?0:mx,x:xx,dd:nb.dd||0,t:Math.max(x.t||0,y.t||0)}; /* dd 随较新侧（实际完成日）；x=家长已删除该扣分（豁免）标记，只进不退 */
     }
   }
   var ca=a?a._cfg:null,cb=b?b._cfg:null;
@@ -880,7 +884,8 @@ function ckMustSweep(now){ // 必打卡结算：任务日 24 点后（次日 00:
       if(st.d||st.c)continue;
       /* 家长手动删除过这条扣分（墓碑）或已置豁免标记 → 视为豁免：永不自动补扣，并清掉「已扣」标记，界面回到可补做状态 */
       if(st.x||(ad&&ad.del&&ad.del['r:'+rid])){
-        if(st.m){b[k]=b[k]||{};b[k][t.id]={c:st.c||0,d:st.d||0,r:st.r||0,m:0,x:1,dd:st.dd||0,mk:st.mk,t:Date.now()};changed=true}
+        /* 豁免条目：只需清掉历史遗留的 m=1（不推进 t，避免每次扫描都判成"有改动"触发推送） */
+        if(st.m){b[k]=b[k]||{};b[k][t.id]={c:st.c||0,d:st.d||0,r:st.r||0,m:0,x:1,dd:st.dd||0,mk:st.mk,t:st.t||0};changed=true}
         continue;
       }
       if(st.m){ // 已标记扣分：孩子端先结算时只写标记、不写账本流水（孩子端数据不落库），家长端补记扣分流水

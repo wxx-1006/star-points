@@ -128,3 +128,33 @@ test('拉取后设置页重绘：盲盒输入框显示云端最新奖池', async
   assert.ok(box.innerHTML.includes('刷新后的奖'), '设置页应重绘出云端奖池');
   assert.ok(/value="30"/.test(box.innerHTML), '分值同步显示');
 });
+
+test('老数据两侧 cfgAt 都为 0 且奖池不同：拉取以云端为准，推送保留本地', async () => {
+  const cloud = mkCloud({
+    [PHONE]: Object.assign(mkAd(), { ckBlindPool: [{ n: '云端6项', p: 100 }], cfgAt: undefined })
+  });
+  const B = await device(cloud, {
+    ledger: Object.assign(mkAd(), { ckBlindPool: [{ n: '本地5项', p: 5 }] })
+  });
+  const pulled = await B.syncPull(PHONE);
+  assert.equal(pulled.ckBlindPool[0].n, '云端6项', '拉取时 tie 以云端为准（云端=最后一次成功保存）');
+
+  /* 推送路径（无 mode）：tie 保留本地，旧设备刚保存的改动不会立刻被云端旧配置顶回去 */
+  const m = B.mergeAccountData(
+    Object.assign(mkAd(), { ckBlindPool: [{ n: '本机刚改', p: 9 }] }),
+    Object.assign(mkAd(), { ckBlindPool: [{ n: '云端6项', p: 100 }] })
+  ).data;
+  assert.equal(m.ckBlindPool[0].n, '本机刚改', '推送 tie 保留本地');
+});
+
+test('豁免标记 x=1 合并后 m 归 0：避免每次扫描都判“有改动”导致无限推送', async () => {
+  const w = await loadIndex();
+  const mk = (m, x, t) => ({ d1: { t1: { c: 0, d: 0, r: 0, m, x, dd: 0, t } } });
+  const a = w.ckMergeAll(mk(0, 1, 100), mk(1, 0, 50));
+  assert.equal(a.d1.t1.x, 1, '豁免只进不退');
+  assert.equal(a.d1.t1.m, 0, '有豁免时 m 必须归 0（以前 max 让 m 永远为 1）');
+  assert.equal(a.d1.t1.t, 100, 't 取大，不会自己推进');
+
+  const b = w.ckMergeAll(mk(1, 0, 50), mk(0, 1, 100));
+  assert.equal(b.d1.t1.m, 0, '反向同理');
+});

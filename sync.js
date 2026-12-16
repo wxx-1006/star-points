@@ -72,7 +72,7 @@ function mergeStreak(a,b){
   a.ms=ms;
   return a;
 }
-function mergeAccountData(loc,rem){
+function mergeAccountData(loc,rem,mode){ // mode='pull' 时配置时间戳相同（老数据都为 0）以云端为准；推送默认保持本地
   var isArr=function(v){return Object.prototype.toString.call(v)==='[object Array]'};
   var m;
   try{m=JSON.parse(JSON.stringify(loc))}catch(e){return {data:loc,changed:false}}
@@ -123,7 +123,9 @@ function mergeAccountData(loc,rem){
   //    规则：按配置最后修改时间 cfgAt 取较新的一侧整块覆盖（配置是"谁最后改谁说了算"，不做逐项并集）
   var CONF_KEYS=['wish','shopItems','upItems','downItems','ckBlindPool'];
   var lAt=m.cfgAt||0, rAt=rem.cfgAt||0;
-  if(rAt>lAt){
+  /* 老数据（v1.5.7 之前）保存配置不写 cfgAt，两侧都是 0：拉取时以云端为准（云端即最后一次成功保存的版本），
+     推送时保持本地（避免旧设备刚改完就被云端旧配置顶回去）。只有真正“本地更新”才靠时间戳赢。 */
+  if(rAt>lAt || (mode==='pull' && rAt===lAt)){
     for(var ci=0;ci<CONF_KEYS.length;ci++){
       var k2=CONF_KEYS[ci];
       if(rem[k2]===undefined)continue;
@@ -132,10 +134,9 @@ function mergeAccountData(loc,rem){
         changed=true;
       }
     }
-    m.cfgAt=rAt;
+    if(rAt>lAt)m.cfgAt=rAt;
   }else if(m.ckBlindPool===undefined&&rem.ckBlindPool!==undefined){
-    /* 老数据兜底：历史版本保存盲盒奖池时不会更新 cfgAt，这两侧时间戳可能相等，
-       本地又没有奖池时直接补采云端那份，否则旧设备永远停在默认奖池。 */
+    /* 本地完全没有奖池（从未保存过）而云端有：直接补采，避免停在默认 3 项 */
     try{m.ckBlindPool=JSON.parse(JSON.stringify(rem.ckBlindPool));changed=true}catch(e){}
   }
   /* 盲盒「本周已抽」标记：周编号单调递增，一律取更大者（防多设备各抽一次） */
@@ -268,7 +269,7 @@ function syncPull(phone){
               // 一律记录级合并（并集+墓碑+总分重算），绝不简单覆盖本地——本地未推的改动不会因 pull 丢失
               var lb=null;
               try{lb=JSON.parse(localStorage.getItem(userKey(phone)))}catch(e){lb=null}
-              if(lb&&typeof lb==='object'){localStorage.setItem(userKey(phone),JSON.stringify(mergeAccountData(lb,allData[phone]).data))}
+              if(lb&&typeof lb==='object'){localStorage.setItem(userKey(phone),JSON.stringify(mergeAccountData(lb,allData[phone],'pull').data))}
               else{localStorage.setItem(userKey(phone),JSON.stringify(allData[phone]))}
             }
           }catch(e){}
