@@ -121,7 +121,7 @@ function mergeAccountData(loc,rem){
   if(before!==after)changed=true;
   // —— 配置类字段（记分项/兑换项/愿望/盲盒周标记）：此前完全没合并，导致"手机设了平板看不到、盲盒能重复抽" ——
   //    规则：按配置最后修改时间 cfgAt 取较新的一侧整块覆盖（配置是"谁最后改谁说了算"，不做逐项并集）
-  var CONF_KEYS=['wish','shopItems','upItems','downItems'];
+  var CONF_KEYS=['wish','shopItems','upItems','downItems','ckBlindPool'];
   var lAt=m.cfgAt||0, rAt=rem.cfgAt||0;
   if(rAt>lAt){
     for(var ci=0;ci<CONF_KEYS.length;ci++){
@@ -133,6 +133,10 @@ function mergeAccountData(loc,rem){
       }
     }
     m.cfgAt=rAt;
+  }else if(m.ckBlindPool===undefined&&rem.ckBlindPool!==undefined){
+    /* 老数据兜底：历史版本保存盲盒奖池时不会更新 cfgAt，这两侧时间戳可能相等，
+       本地又没有奖池时直接补采云端那份，否则旧设备永远停在默认奖池。 */
+    try{m.ckBlindPool=JSON.parse(JSON.stringify(rem.ckBlindPool));changed=true}catch(e){}
   }
   /* 盲盒「本周已抽」标记：周编号单调递增，一律取更大者（防多设备各抽一次） */
   if(rem.ckBlindWeek&&(!m.ckBlindWeek||rem.ckBlindWeek>m.ckBlindWeek)){m.ckBlindWeek=rem.ckBlindWeek;changed=true}

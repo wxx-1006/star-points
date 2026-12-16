@@ -1,0 +1,130 @@
+/* 满勤盲盒奖励池（ad.ckBlindPool）多端同步回归
+   此前 ckBlindPool 存在账本桶里，但：
+     1) mergeAccountData 的 CONF_KEYS 只有 wish/shopItems/upItems/downItems，盲盒池不在合并白名单里；
+     2) sd() 打 cfgAt 时间戳的配置快照同样漏了 ckBlindPool；
+   → 一端保存奖池，云端有了，其他设备拉取时既不采用也不会被识别为"更新"，永远停在默认奖池/旧奖池。 */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadIndex, mkAd, sleep } from './lib.mjs';
+
+const PHONE = '13800000000';
+
+function mkCloud(ledger) {
+  const store = { 'sync-data.json': JSON.stringify(ledger || {}) };
+  let seq = 0;
+  let puts = 0;
+  return {
+    store,
+    puts: () => puts,
+    ledger: () => JSON.parse(store['sync-data.json']),
+    fetch: (url, opts = {}) => {
+      if (opts.method === 'PUT') {
+        puts++;
+        const body = JSON.parse(opts.body);
+        store['sync-data.json'] = Buffer.from(body.content, 'base64').toString('utf8');
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ content: { sha: 's' + ++seq } }) });
+      }
+      return Promise.resolve({
+        ok: true, status: 200,
+        json: async () => ({ sha: 's' + ++seq, content: Buffer.from(store['sync-data.json']).toString('base64') })
+      });
+    }
+  };
+}
+
+async function device(cloud, { role = 'parent', ledger } = {}) {
+  const w = await loadIndex();
+  w.currentUser = PHONE;
+  w.sessionRole = role;
+  w.localStorage.setItem('sp_gh_token', 'tok');
+  w.ad = ledger || mkAd();
+  if (ledger) w.localStorage.setItem(w.userKey(PHONE), JSON.stringify(ledger));
+  w.fetch = cloud.fetch;
+  return w;
+}
+
+test('家长端 A 保存盲盒奖池 → 上云；另一台设备 B 拉取后采用云端奖池', async () => {
+  const cloud = mkCloud();
+  const A = await device(cloud);
+  A.ad.ckBlindPool = [{ n: '大奖', p: 100 }, { n: '小奖', p: 5 }];
+  A.ad.cfgAt = Date.now();
+  A.sd(A.ad);
+  await sleep(120);
+
+  const cloudPool = cloud.ledger()[PHONE].ckBlindPool;
+  assert.ok(cloudPool && cloudPool.length === 2, '云端应保存盲盒奖池');
+  assert.equal(cloudPool[0].n, '大奖');
+  assert.ok(cloud.ledger()[PHONE].cfgAt > 0, '保存时 cfgAt 应被打上时间戳');
+
+  /* B：本地是没配过奖池的旧账本（cfgAt 更早） */
+  const oldLedger = Object.assign(mkAd(), { cfgAt: 1000 });
+  const B = await device(cloud, { ledger: oldLedger });
+  const pulled = await B.syncPull(PHONE);
+  B.ad = pulled;
+  assert.equal((B.ad.ckBlindPool || []).map((x) => x.n).join(','), '大奖,小奖', 'B 拉取后采用云端奖池');
+  assert.equal(B.ckBlindPool().length, 2, 'ckBlindPool() 读到的不是默认 3 项');
+});
+
+test('B 后保存的奖池更新（cfgAt 更新）→ 覆盖云端旧奖池，A 再拉取也一致', async () => {
+  const cloud = mkCloud({
+    [PHONE]: Object.assign(mkAd(), { ckBlindPool: [{ n: '旧奖', p: 5 }], cfgAt: 1000 })
+  });
+  const B = await device(cloud, {
+    ledger: Object.assign(mkAd(), { ckBlindPool: [{ n: '旧奖', p: 5 }], cfgAt: 1000 })
+  });
+  /* 通过真实保存入口：渲染 → 保存（读 DOM 输入框） */
+  B.ad.ckBlindPool = [{ n: '新奖', p: 20 }];
+  B.ckBlindPoolRender();
+  B.ckBlindPoolSave();
+  await sleep(120);
+  assert.equal(cloud.ledger()[PHONE].ckBlindPool[0].n, '新奖', '云端奖池被更新');
+  assert.ok(cloud.ledger()[PHONE].cfgAt > 1000, 'cfgAt 前进');
+
+  /* A：本地仍是旧奖池 */
+  const A = await device(cloud, {
+    ledger: Object.assign(mkAd(), { ckBlindPool: [{ n: '旧奖', p: 5 }], cfgAt: 1000 })
+  });
+  const pulled = await A.syncPull(PHONE);
+  assert.equal(pulled.ckBlindPool[0].n, '新奖', 'A 拉取后拿到最新奖池');
+});
+
+test('老数据兼容：云端有奖池但两侧 cfgAt 相同/缺失，本地无奖池时也补采云端那份', async () => {
+  const poolRec = [{ n: '云端奖', p: 15 }];
+  const cloud = mkCloud({ [PHONE]: Object.assign(mkAd(), { ckBlindPool: poolRec }) });
+  const B = await device(cloud, { ledger: mkAd() }); /* 本地没有 ckBlindPool，也没有 cfgAt */
+  const pulled = await B.syncPull(PHONE);
+  assert.equal(pulled.ckBlindPool && pulled.ckBlindPool[0].n, '云端奖', '应补采云端奖池');
+});
+
+test('孩子端拉取账本后按云端奖池抽盲盒，且孩子端不能改奖池配置', async () => {
+  const cloud = mkCloud({
+    [PHONE]: Object.assign(mkAd(), { ckBlindPool: [{ n: '只有一项', p: 7 }], cfgAt: 2000 })
+  });
+  const kid = await device(cloud, { role: 'kid', ledger: mkAd() });
+  const pulled = await kid.syncPull(PHONE);
+  kid.ad = pulled;
+  assert.equal(kid.ckBlindPool().length, 1, '孩子端读到的是云端配置的 1 项，而不是默认 3 项');
+  assert.equal(kid.ckBlindPool()[0].p, 7);
+
+  const putsBefore = cloud.puts();
+  kid.ad.ckBlindPool = [{ n: '篡改', p: 999 }];
+  kid.ckBlindPoolSave();
+  kid.ckBlindPoolAdd();
+  kid.ckBlindPoolDel(0);
+  await sleep(80);
+  assert.equal(cloud.puts(), putsBefore, '孩子端不产生任何推送');
+  assert.equal(cloud.ledger()[PHONE].ckBlindPool[0].n, '只有一项', '云端奖池未被改动');
+});
+
+test('拉取后设置页重绘：盲盒输入框显示云端最新奖池', async () => {
+  const cloud = mkCloud({
+    [PHONE]: Object.assign(mkAd(), { ckBlindPool: [{ n: '刷新后的奖', p: 30 }], cfgAt: 3000 })
+  });
+  const w = await device(cloud, { ledger: mkAd() });
+  const pulled = await w.syncPull(PHONE);
+  w.ad = pulled;
+  w.renderSettings();
+  const box = w.document.getElementById('blindPoolBox');
+  assert.ok(box.innerHTML.includes('刷新后的奖'), '设置页应重绘出云端奖池');
+  assert.ok(/value="30"/.test(box.innerHTML), '分值同步显示');
+});

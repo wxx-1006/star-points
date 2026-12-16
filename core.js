@@ -41,7 +41,7 @@ function rdSumScore(d){ // 总分唯一口径：Σrecords.score − Σexchanges.
 var gCfgSnap='';
 function sd(d){if(sessionRole==='kid')return;var phone=currentUser;if(!phone)return;
   try{
-    var confNow=JSON.stringify([d.wish||null,d.shopItems||null,d.upItems||null,d.downItems||null]);
+    var confNow=JSON.stringify([d.wish||null,d.shopItems||null,d.upItems||null,d.downItems||null,d.ckBlindPool||null]);
     if(gCfgSnap&&gCfgSnap!==confNow)d.cfgAt=Date.now(); /* 配置变更打时间戳：多设备合并时据此取新侧 */
     gCfgSnap=confNow;
   }catch(e){}

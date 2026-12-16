@@ -270,6 +270,9 @@ function renderSettings(){
   }
   document.getElementById('ssi').innerHTML=html;
 
+  // 盲盒奖励池：从云端拉取后（ad 已被调用方替换）必须重绘，否则设置页停在上一次渲染的旧列表
+  if(typeof ckBlindPoolRender==='function')ckBlindPoolRender();
+
   // 恢复主分组展开状态（照 v3：按 .sec 序号回填 open 类）
   var sections=[
     {idx:1,stateKey:'up_main'},

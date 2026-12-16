@@ -284,18 +284,21 @@ function ckBlindPoolRender(){ // 设置页：盲盒奖励列表
   box.innerHTML=h;
 }
 function ckBlindPoolAdd(){
+  if(sessionRole!=='parent')return;
   var pool=ckBlindPoolRead();pool.push({n:'',p:5});
-  ad.ckBlindPool=pool;sd(ad);ckBlindPoolRender();
+  ad.ckBlindPool=pool;ad.cfgAt=Date.now();sd(ad);ckBlindPoolRender();
 }
 function ckBlindPoolDel(i){
+  if(sessionRole!=='parent')return;
   var pool=ckBlindPoolRead();pool.splice(i,1);
-  ad.ckBlindPool=pool.length?pool:[{n:'+5 分',p:5}];sd(ad);ckBlindPoolRender();
+  ad.ckBlindPool=pool.length?pool:[{n:'+5 分',p:5}];ad.cfgAt=Date.now();sd(ad);ckBlindPoolRender();
 }
 function ckBlindPoolSave(){
   if(sessionRole!=='parent')return;
   var pool=ckBlindPoolRead();
   if(!pool.length){toast('至少保留一项有效奖励','err');return}
-  ad.ckBlindPool=pool;sd(ad);ckBlindPoolRender();
+  /* cfgAt 显式打时间戳：多端合并按它取「谁最后改的」，不依赖 sd() 的首帧快照是否已建立 */
+  ad.ckBlindPool=pool;ad.cfgAt=Date.now();sd(ad);ckBlindPoolRender();
   toast('盲盒奖励已保存（共 '+pool.length+' 项）','ok');
 }
 function ckConfirmBlindLater(pts,at){ /* 抽完后的静默复核：GitHub 读接口有缓存，刚写完立刻读常拿到旧快照，
