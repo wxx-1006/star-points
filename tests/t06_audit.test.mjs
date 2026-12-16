@@ -81,8 +81,11 @@ test('一键修复：重算总分并清理已删除残留记录', async () => {
 test('同步通道状态：列出全部通道并标出失败项', async () => {
   const w = await setup();
   w.ckSyncErr = '同步失败（HTTP 401）';
+  const box = w.document.createElement('div');
+  box.id = 'chanList';
+  w.document.body.appendChild(box);
   w.renderChannelStates();
-  const html = w.document.getElementById('chanList').innerHTML;
+  const html = box.innerHTML;
   assert.ok(html.includes('账本') && html.includes('打卡') && html.includes('专注'));
   assert.ok(html.includes('🔴'), '失败通道应标红');
   assert.ok(html.includes('401'), '应显示失败原因');

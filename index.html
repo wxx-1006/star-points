@@ -54,7 +54,6 @@
 
 <!-- 记录 -->
 <div class="pg" id="p-records">
-  <div id="kidWishRec" style="padding:10px 16px 0"></div>
   <div class="kid-sync-bar" id="kidSyncBar" style="display:none"></div>
   <div class="dtrig" onclick="openDatePicker()">
     <span class="dtrig-t" id="dateTriggerText">选择日期范围</span>
@@ -71,7 +70,6 @@
     <div class="lb">当前总积分</div>
     <div class="pts" id="kShopPts">0</div>
   </div>
-  <div id="kidWishShop" style="padding:12px 16px 0"></div>
   <div style="padding:12px 16px 0"><button class="cta2" style="width:100%" onclick="openReqModal()">申请兑换</button></div>
   <div class="sec">
     <div class="sec-h"><div class="st-t">奖励清单</div></div>
@@ -234,42 +232,6 @@
             <button class="bn bn-q" style="height:40px" onclick="ckBlindPoolAdd()">+ 添加一项</button>
             <button class="bn bn-p" style="height:40px" onclick="ckBlindPoolSave()">保存盲盒</button>
           </div>
-        </div>
-      </div>
-    </div>
-    <div class="sec">
-      <div class="sg">
-        <div class="sgh" style="cursor:default"><div class="sgt">数据恢复（云端历史）</div></div>
-        <div style="padding:0 16px 16px">
-          <div class="sync-hint" style="margin-top:12px">每次同步都会在 GitHub 留下历史版本。若记录被误删，可从旧版本把「当前缺失的记录」补回来（不会覆盖现有数据，也不会复活你主动删除的记录）。</div>
-          <button class="bn bn-q" style="height:44px;width:100%;margin-top:12px" onclick="ghHistoryScan()">扫描云端历史（最近 15 次）</button>
-          <div id="ghHistList" style="margin-top:10px"></div>
-        </div>
-      </div>
-    </div>
-    <div class="sec">
-      <div class="sg">
-        <div class="sgh" style="cursor:default"><div class="sgt">数据体检</div></div>
-        <div style="padding:0 16px 16px">
-          <div class="sync-hint" style="margin-top:12px">一键检查总分、明细、必打卡扣分与各同步通道；发现异常可一键修复，不用再逐页排查。</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
-            <button class="bn bn-q" style="height:44px" onclick="dataAuditRun()">开始体检</button>
-            <button class="bn bn-p" style="height:44px" onclick="dataFixRun()">一键修复</button>
-          </div>
-          <div id="auditList" style="margin-top:12px"></div>
-          <div class="sync-line" id="chanList" style="margin-top:12px"></div>
-          <button class="bn bn-q" style="height:44px;margin-top:12px" onclick="retryAllChannels()">同步全部重试</button>
-        </div>
-      </div>
-    </div>
-    <div class="sec">
-      <div class="sg">
-        <div class="sgh" style="cursor:default"><div class="sgt">孩子愿望 / 目标</div></div>
-        <div style="padding:0 16px 16px">
-          <div class="sync-hint" style="margin-top:12px">设定一个孩子想攒积分兑换的目标，孩子端首页会显示进度条（还差多少星）。</div>
-          <div class="fg" style="margin:10px 0 0"><label class="fl">目标名称</label><input class="fi" id="wishName" placeholder="例如：乐高积木"></div>
-          <div class="fg" style="margin:10px 0 0"><label class="fl">所需积分</label><input class="fi" id="wishCost" type="number" min="1" placeholder="例如：100"></div>
-          <button class="bn bn-q" style="height:44px;margin-top:12px" onclick="saveWish()">保存愿望</button>
         </div>
       </div>
     </div>
@@ -624,12 +586,12 @@
 
 <!-- ?v= 版本号：GitHub Pages 的静态资源默认缓存 10 分钟，改了代码不换版本号，
      手机/平板会继续跑旧 JS（表现为「改了半天没生效、问题反复」）。每次发版把 v 往上加一位。 -->
-<script src="quiz.js?v=1.5.10"></script>
-<script src="core.js?v=1.5.10"></script>
-<script src="sync.js?v=1.5.10"></script>
-<script src="ledger.js?v=1.5.10"></script>
-<script src="checkin.js?v=1.5.10"></script>
-<script src="focus-sync.js?v=1.5.10"></script>
+<script src="quiz.js?v=1.5.11"></script>
+<script src="core.js?v=1.5.11"></script>
+<script src="sync.js?v=1.5.11"></script>
+<script src="ledger.js?v=1.5.11"></script>
+<script src="checkin.js?v=1.5.11"></script>
+<script src="focus-sync.js?v=1.5.11"></script>
 <script>
 // 初始化：检查登录状态（孩子会话优先，其次家长会话）
 (function init(){

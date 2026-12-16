@@ -30,52 +30,31 @@ test('累计获得：只统计正分流水（等级只升不降）', async () =>
   assert.equal(w.totalEarned(w.ad), 15);
 });
 
-test('孩子端：记录页顶部与商城页都显示等级与愿望进度（孩子端没有首页页签）', async () => {
+test('孩子端：不再显示等级与愿望进度卡片（卡片已按需求移除）', async () => {
   const w = await setup('kid');
   w.ad.records.push(rec(w, { score: 120 }));
   w.ad.totalPoints = 80;
   w.ad.wish = { name: '乐高积木', cost: 100 };
   w.renderKidGoal();
-  const recHtml = w.document.getElementById('kidWishRec').innerHTML;
-  assert.ok(recHtml.includes('闪耀星'), '记录页应显示等级称号');
-  assert.ok(recHtml.includes('乐高积木'), '记录页应显示愿望名称');
-  assert.ok(recHtml.includes('还差 <b>20</b> 星'), '记录页应显示还差 20 星');
-  const shopHtml = w.document.getElementById('kidWishShop').innerHTML;
-  assert.ok(shopHtml.includes('乐高积木'), '商城页也应显示愿望');
-  assert.ok(shopHtml.includes('还差 <b>20</b> 星'));
-  /* renderAll（同步后整页刷新）也要刷新愿望，否则拉取到新愿望不显示 */
-  w.document.getElementById('kidWishRec').innerHTML = '';
-  w.renderAll(w.ad);
-  assert.ok(w.document.getElementById('kidWishRec').innerHTML.includes('乐高积木'), 'renderAll 必须刷新愿望');
+  assert.equal(w.document.getElementById('kidWishRec'), null, '记录页不应再有愿望卡片容器');
+  assert.equal(w.document.getElementById('kidWishShop'), null, '商城页不应再有愿望卡片容器');
+  assert.equal(w.document.getElementById('kidGoal').innerHTML, '', '#kidGoal 不再写入内容');
 });
 
-test('家长端：不显示孩子愿望卡片', async () => {
-  const w = await setup('parent');
-  w.ad.wish = { name: '乐高积木', cost: 100 };
-  w.renderKidGoal();
-  assert.equal(w.document.getElementById('kidWishRec').innerHTML, '');
-  assert.equal(w.document.getElementById('kidWishShop').innerHTML, '');
+test('家长端设置页：数据恢复 / 数据体检 / 孩子愿望三个模块已移除', async () => {
+  const w = await loadIndex();
+  assert.equal(w.document.querySelector('[onclick="ghHistoryScan()"]'), null, '数据恢复按钮已移除');
+  assert.equal(w.document.getElementById('ghHistList'), null);
+  assert.equal(w.document.querySelector('[onclick="dataAuditRun()"]'), null, '数据体检按钮已移除');
+  assert.equal(w.document.getElementById('auditList'), null);
+  assert.equal(w.document.getElementById('chanList'), null);
+  assert.equal(w.document.getElementById('wishName'), null, '孩子愿望输入框已移除');
+  assert.equal(w.document.getElementById('wishCost'), null);
+  assert.equal(w.document.querySelector('[onclick="saveWish()"]'), null);
 });
 
-test('孩子端首页：隐藏记录分数/兑换入口', async () => {
+test('孩子端：隐藏记录分数/兑换入口', async () => {
   const w = await setup('kid');
   w.renderKidGoal();
   assert.equal(w.document.getElementById('ctaSec').style.display, 'none');
-});
-
-test('家长端：设置愿望保存到账本并同步', async () => {
-  const w = await setup('parent');
-  w.document.getElementById('wishName').value = '乐高积木';
-  w.document.getElementById('wishCost').value = '100';
-  w.saveWish();
-  assert.equal(w.ad.wish.name, '乐高积木');
-  assert.equal(w.ad.wish.cost, 100);
-});
-
-test('孩子端：不能设置愿望（仅家长端）', async () => {
-  const w = await setup('kid');
-  w.document.getElementById('wishName').value = '玩具';
-  w.document.getElementById('wishCost').value = '50';
-  w.saveWish();
-  assert.equal(w.ad.wish, undefined, '孩子端不应能设置愿望');
 });

@@ -6,29 +6,11 @@ function kidLevel(earned){ // 累计积分 → 等级称号（三档：新星/�
   if(earned>=50)return {lv:2,name:'闪耀星',icon:'⭐'};
   return {lv:1,name:'新星',icon:'☆'};
 }
-function renderKidGoal(){ // 孩子端：等级 + 愿望进度（记录页顶部 & 商城页横卡）；孩子端没有首页页签，不能只写 p-home 里的 #kidGoal
-  var rec=document.getElementById('kidWishRec'), shop=document.getElementById('kidWishShop'), el=document.getElementById('kidGoal');
-  var cta=document.getElementById('ctaSec');
+function renderKidGoal(){ // 孩子端愿望/等级卡片已按需求移除；仅保留孩子端隐藏记录分数/兑换入口
+  var el=document.getElementById('kidGoal');
   if(el)el.style.display='none';
-  if(sessionRole!=='kid'){
-    if(rec)rec.innerHTML='';
-    if(shop)shop.innerHTML='';
-    return;
-  }
-  if(cta)cta.style.display='none'; // 孩子端不显示「记录分数/兑换积分」入口
-  var earned=totalEarned(ad),lv=kidLevel(earned);
-  var w=ad.wish, wishHtml='';
-  if(w&&w.name&&w.cost>0){
-    var pct=Math.min(100,Math.round(ad.totalPoints/w.cost*100));
-    var left=Math.max(0,w.cost-ad.totalPoints);
-    wishHtml='<div class="kg-wish"><div class="kg-wt">🎯 目标：'+escHtml(w.name)+'（'+w.cost+' 星）</div>'
-      +'<div class="kg-bar"><i style="width:'+pct+'%"></i></div>'
-      +'<div class="kg-wd">'+(left>0?('还差 <b>'+left+'</b> 星'):'🎉 目标达成！')+'</div></div>';
-  }
-  if(rec){
-    rec.innerHTML='<div style="display:flex;flex-direction:column;gap:8px"><div class="kg-lv">'+lv.icon+' '+lv.name+' · 累计获得 '+earned+' 星</div>'+wishHtml+'</div>';
-  }
-  if(shop)shop.innerHTML=wishHtml;
+  var cta=document.getElementById('ctaSec');
+  if(sessionRole==='kid'&&cta)cta.style.display='none';
 }
 function renderHome(){
   var tpEl=document.getElementById('tp');
@@ -237,26 +219,11 @@ function renderRecords(){
   }
 }
 
-function saveWish(){ // 家长端设置孩子愿望/目标（存账本，随同步到孩子端）
-  if(sessionRole!=='parent'){toast('仅家长端可设置','err');return}
-  var name=document.getElementById('wishName').value.trim();
-  var cost=parseInt(document.getElementById('wishCost').value,10)||0;
-  if(!name||cost<=0){toast('请填写目标名称和积分','err');return}
-  ad.wish={name:name,cost:cost};
-  sd(ad);
-  render();
-  toast('愿望已保存，孩子端可见','ok');
-}
 function renderSettings(){
   if(sessionRole==='kid')return; // 孩子端不渲染设置页（含云端 token，绝不让孩子看到）
   document.getElementById('upCnt').textContent=ad.upItems.length+' 项';
   document.getElementById('downCnt').textContent=ad.downItems.length+' 项';
   document.getElementById('shopCnt').textContent=ad.shopItems.length+' 项';
-  /* 愿望回填：否则保存后刷新/重开设置页输入框是空的，家长端看不到自己设过的目标 */
-  var wc2=ad.wish||{};
-  var wni=document.getElementById('wishName'), wci=document.getElementById('wishCost');
-  if(wni&&document.activeElement!==wni)wni.value=wc2.name||'';
-  if(wci&&document.activeElement!==wci)wci.value=wc2.cost||'';
   renderSyncSettings();
   // 家长 PIN 状态行
   var ps=document.getElementById('pinStateLine');
