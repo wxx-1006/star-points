@@ -54,6 +54,7 @@
 
 <!-- 记录 -->
 <div class="pg" id="p-records">
+  <div id="kidWishRec" style="padding:10px 16px 0"></div>
   <div class="kid-sync-bar" id="kidSyncBar" style="display:none"></div>
   <div class="dtrig" onclick="openDatePicker()">
     <span class="dtrig-t" id="dateTriggerText">选择日期范围</span>
@@ -70,6 +71,7 @@
     <div class="lb">当前总积分</div>
     <div class="pts" id="kShopPts">0</div>
   </div>
+  <div id="kidWishShop" style="padding:12px 16px 0"></div>
   <div style="padding:12px 16px 0"><button class="cta2" style="width:100%" onclick="openReqModal()">申请兑换</button></div>
   <div class="sec">
     <div class="sec-h"><div class="st-t">奖励清单</div></div>
@@ -622,12 +624,12 @@
 
 <!-- ?v= 版本号：GitHub Pages 的静态资源默认缓存 10 分钟，改了代码不换版本号，
      手机/平板会继续跑旧 JS（表现为「改了半天没生效、问题反复」）。每次发版把 v 往上加一位。 -->
-<script src="quiz.js?v=1.5.9"></script>
-<script src="core.js?v=1.5.9"></script>
-<script src="sync.js?v=1.5.9"></script>
-<script src="ledger.js?v=1.5.9"></script>
-<script src="checkin.js?v=1.5.9"></script>
-<script src="focus-sync.js?v=1.5.9"></script>
+<script src="quiz.js?v=1.5.10"></script>
+<script src="core.js?v=1.5.10"></script>
+<script src="sync.js?v=1.5.10"></script>
+<script src="ledger.js?v=1.5.10"></script>
+<script src="checkin.js?v=1.5.10"></script>
+<script src="focus-sync.js?v=1.5.10"></script>
 <script>
 // 初始化：检查登录状态（孩子会话优先，其次家长会话）
 (function init(){

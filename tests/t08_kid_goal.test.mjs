@@ -30,16 +30,31 @@ test('累计获得：只统计正分流水（等级只升不降）', async () =>
   assert.equal(w.totalEarned(w.ad), 15);
 });
 
-test('孩子端首页：显示等级与愿望进度条', async () => {
+test('孩子端：记录页顶部与商城页都显示等级与愿望进度（孩子端没有首页页签）', async () => {
   const w = await setup('kid');
   w.ad.records.push(rec(w, { score: 120 }));
   w.ad.totalPoints = 80;
   w.ad.wish = { name: '乐高积木', cost: 100 };
   w.renderKidGoal();
-  const html = w.document.getElementById('kidGoal').innerHTML;
-  assert.ok(html.includes('闪耀星'), '应显示等级称号');
-  assert.ok(html.includes('乐高积木'), '应显示愿望名称');
-  assert.ok(html.includes('还差 <b>20</b> 星'), '应显示还差 20 星');
+  const recHtml = w.document.getElementById('kidWishRec').innerHTML;
+  assert.ok(recHtml.includes('闪耀星'), '记录页应显示等级称号');
+  assert.ok(recHtml.includes('乐高积木'), '记录页应显示愿望名称');
+  assert.ok(recHtml.includes('还差 <b>20</b> 星'), '记录页应显示还差 20 星');
+  const shopHtml = w.document.getElementById('kidWishShop').innerHTML;
+  assert.ok(shopHtml.includes('乐高积木'), '商城页也应显示愿望');
+  assert.ok(shopHtml.includes('还差 <b>20</b> 星'));
+  /* renderAll（同步后整页刷新）也要刷新愿望，否则拉取到新愿望不显示 */
+  w.document.getElementById('kidWishRec').innerHTML = '';
+  w.renderAll(w.ad);
+  assert.ok(w.document.getElementById('kidWishRec').innerHTML.includes('乐高积木'), 'renderAll 必须刷新愿望');
+});
+
+test('家长端：不显示孩子愿望卡片', async () => {
+  const w = await setup('parent');
+  w.ad.wish = { name: '乐高积木', cost: 100 };
+  w.renderKidGoal();
+  assert.equal(w.document.getElementById('kidWishRec').innerHTML, '');
+  assert.equal(w.document.getElementById('kidWishShop').innerHTML, '');
 });
 
 test('孩子端首页：隐藏记录分数/兑换入口', async () => {

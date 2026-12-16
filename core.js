@@ -827,6 +827,7 @@ function renderAll(data){
   renderRecords();
   renderSettings();
   if(sessionRole==='kid'&&typeof renderShopKid==='function')renderShopKid(); /* 孩子端总积分在商城页：整页刷新时要一起更新，否则会停在打开那一刻的数字 */
+  if(typeof renderKidGoal==='function')renderKidGoal(); /* 孩子端愿望进度：记录页顶部 + 商城页，同步后必须跟着刷新 */
 }
 
 var curTab='home';

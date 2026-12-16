@@ -6,28 +6,29 @@ function kidLevel(earned){ // 累计积分 → 等级称号（三档：新星/�
   if(earned>=50)return {lv:2,name:'闪耀星',icon:'⭐'};
   return {lv:1,name:'新星',icon:'☆'};
 }
-function renderKidGoal(){ // 孩子端首页：等级 + 愿望进度（家长端隐藏）
-  var el=document.getElementById('kidGoal');
+function renderKidGoal(){ // 孩子端：等级 + 愿望进度（记录页顶部 & 商城页横卡）；孩子端没有首页页签，不能只写 p-home 里的 #kidGoal
+  var rec=document.getElementById('kidWishRec'), shop=document.getElementById('kidWishShop'), el=document.getElementById('kidGoal');
   var cta=document.getElementById('ctaSec');
+  if(el)el.style.display='none';
   if(sessionRole!=='kid'){
-    if(el)el.style.display='none';
+    if(rec)rec.innerHTML='';
+    if(shop)shop.innerHTML='';
     return;
   }
   if(cta)cta.style.display='none'; // 孩子端不显示「记录分数/兑换积分」入口
-  if(!el)return;
-  el.style.display='';
   var earned=totalEarned(ad),lv=kidLevel(earned);
-  var h='<div class="kg-lv">'+lv.icon+' '+lv.name+' · 累计获得 '+earned+' 星</div>';
-  var w=ad.wish;
+  var w=ad.wish, wishHtml='';
   if(w&&w.name&&w.cost>0){
-    var cur=Math.max(0,Math.min(ad.totalPoints,w.cost));
     var pct=Math.min(100,Math.round(ad.totalPoints/w.cost*100));
     var left=Math.max(0,w.cost-ad.totalPoints);
-    h+='<div class="kg-wish"><div class="kg-wt">🎯 目标：'+escHtml(w.name)+'（'+w.cost+' 星）</div>'
+    wishHtml='<div class="kg-wish"><div class="kg-wt">🎯 目标：'+escHtml(w.name)+'（'+w.cost+' 星）</div>'
       +'<div class="kg-bar"><i style="width:'+pct+'%"></i></div>'
       +'<div class="kg-wd">'+(left>0?('还差 <b>'+left+'</b> 星'):'🎉 目标达成！')+'</div></div>';
   }
-  el.innerHTML=h;
+  if(rec){
+    rec.innerHTML='<div style="display:flex;flex-direction:column;gap:8px"><div class="kg-lv">'+lv.icon+' '+lv.name+' · 累计获得 '+earned+' 星</div>'+wishHtml+'</div>';
+  }
+  if(shop)shop.innerHTML=wishHtml;
 }
 function renderHome(){
   var tpEl=document.getElementById('tp');
