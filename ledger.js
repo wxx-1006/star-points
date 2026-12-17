@@ -889,7 +889,8 @@ function renderReportTabs(){
 // —— 报告构成辅助：识别系统奖励/系统扣费（老版本答题流水无 itemId，需按记录名兜底识别）——
 function rdIsQuizReward(r){var iid=r.itemId||'',nm=r.name||'';return iid==='quiz_reward'||iid==='quiz_streak_reward'||nm==='答题获取'||nm.indexOf('连续刷题')===0}
 function rdIsCkReward(r){var iid=r.itemId||'';return iid==='ck_reward'||iid==='ck_bonus'||iid==='ck_makeup'||iid==='ck_must_bonus'} /* 打卡类奖励：确认/全勤/必打卡档/补卡，报告里合并为一项 */
-function rdIsSystem(r){return rdIsQuizReward(r)||rdIsCkReward(r)||r.itemId==='quiz_card_buy'}
+function rdIsBlindBox(r){return (r.itemId||'')==='ck_blindbox'} /* 满勤盲盒奖励：单独成项，不混进「打卡」分类 */
+function rdIsSystem(r){return rdIsQuizReward(r)||rdIsCkReward(r)||rdIsBlindBox(r)||r.itemId==='quiz_card_buy'}
 function rdSortDesc(recs){ // 明细统一排序：日期倒序，同日按时间倒序
   recs.sort(function(a,b){return a.date===b.date?((b.timestamp||0)-(a.timestamp||0)):(a.date<b.date?1:-1)});
   return recs;
@@ -941,13 +942,14 @@ function renderReport(){
   var exs=ad.exchanges.filter(function(e){return e.date>=startStr&&e.date<=endStr});
   var keyOf=byMonth?function(ds){return ds.slice(0,7)}:function(ds){return ds}; // 月聚合：按 YYYY-MM 归入
   // 加分/扣分构成：手动记录按分类；答题奖励、打卡奖励单独成项；系统购买类（补签卡）不计入构成
-  var catBy={},downBy={},quizPts=0,ckPts=0;
+  var catBy={},downBy={},quizPts=0,ckPts=0,blindPts=0;
   for(i=0;i<recs.length;i++){
     var r0=recs[i],kk=keyOf(r0.date);
     if(kk in netBy)netBy[kk]+=r0.score;
     if(r0.score>0){
       if(rdIsQuizReward(r0))quizPts+=r0.score; // 答题奖励单独成项（老流水无 itemId 也按名称识别）
       else if(rdIsCkReward(r0))ckPts+=r0.score; // 打卡奖励单独成项
+      else if(rdIsBlindBox(r0))blindPts+=r0.score; // 盲盒奖励单独成项（旧流水 category 也是"打卡"，必须按 itemId 识别）
       else{var c0=r0.category||'其他';catBy[c0]=(catBy[c0]||0)+r0.score} // 手动加分按分类
     }else if(r0.score<0&&!rdIsSystem(r0)){ // 扣分构成只统计人工扣分（补签卡购买为系统扣费，不计入）
       var c1=r0.category||'其他';downBy[c1]=(downBy[c1]||0)+r0.score;
@@ -978,6 +980,7 @@ function renderReport(){
   for(var k in catBy)catsArr.push({n:k,p:catBy[k],c:catColor(k),sys:''});
   if(quizPts>0)catsArr.push({n:'答题奖励',p:quizPts,c:'var(--blue)',sys:1});
   if(ckPts>0)catsArr.push({n:'打卡奖励',p:ckPts,c:'var(--yellow)',sys:1});
+  if(blindPts>0)catsArr.push({n:'盲盒奖励',p:blindPts,c:'var(--green)',sys:2});
   catsArr.sort(function(a,b){return b.p-a.p});
   var maxCat=catsArr.length?catsArr[0].p:1;
   var catHtml='';
@@ -1081,6 +1084,16 @@ function openRdCkR(){
   if(!recs.length)h='<div class="es" style="padding:24px 0">'+esBricks()+'<div class="et">该时间段内暂无打卡奖励</div></div>';
   for(var i=0;i<recs.length;i++)h+=renderRecord(recs[i],'',true);
   rdShow('打卡奖励 · 加分明细（含补卡）',h);
+}
+// 盲盒奖励明细（所选范围）：满勤盲盒抽中的积分
+function openRdBlindR(){
+  if(!ad)return; // 报告明细家长/孩子均可查看（只读，行内无编辑入口）
+  var recs=ad.records.filter(function(r){return r.date>=rdStart&&r.date<=rdEndDate()&&r.score>0&&rdIsBlindBox(r)});
+  rdSortDesc(recs);
+  var h='';
+  if(!recs.length)h='<div class="es" style="padding:24px 0">'+esBricks()+'<div class="et">该时间段内暂无盲盒奖励</div></div>';
+  for(var i=0;i<recs.length;i++)h+=renderRecord(recs[i],'',true);
+  rdShow('盲盒奖励 · 加分明细',h);
 }
 // 某分类扣分明细（所选范围）：该分类的全部人工扣分记录
 function openRdCatD(cat){

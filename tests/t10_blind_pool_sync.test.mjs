@@ -158,3 +158,26 @@ test('豁免标记 x=1 合并后 m 归 0：避免每次扫描都判“有改动�
   const b = w.ckMergeAll(mk(1, 0, 50), mk(0, 1, 100));
   assert.equal(b.d1.t1.m, 0, '反向同理');
 });
+
+test('报告页：盲盒积分单独成「盲盒奖励」，不再混进「打卡」分类', async () => {
+  const w = await loadIndex();
+  w.currentUser = PHONE;
+  w.sessionRole = 'parent';
+  const acc = mkAd();
+  const now = Date.now();
+  acc.records.push({ id: 'ckb_2026-W51_' + now, date: w.today(), timestamp: now, type: 'up', itemId: 'ck_blindbox', name: '+5 分', category: '打卡', score: 5, note: '上周全勤盲盒' });
+  acc.records.push({ id: 'm1', date: w.today(), timestamp: now - 1, type: 'up', itemId: 'x1', name: '读书', category: '打卡', score: 7, note: '' });
+  acc.totalPoints = 12;
+  w.ad = acc;
+  w.renderReport();
+  const html = w.document.getElementById('reportBody').innerHTML;
+  assert.ok(html.includes('盲盒奖励'), '应有独立的「盲盒奖励」项');
+  assert.ok(/盲盒奖励[\s\S]{0,400}\+5/.test(html) || html.includes('+5'), '盲盒分值计入该项');
+  /* 「打卡」分类应只剩手动 +7，而不是 +12 */
+  const m = html.match(/rp-cat">打卡<\/span>[\s\S]*?rp-val num">\+(\d+)/);
+  assert.ok(m, '仍应有「打卡」分类');
+  assert.equal(m[1], '7', '打卡分类不得包含盲盒的 5 分');
+  /* 明细弹窗函数可正常打开 */
+  w.openRdBlindR();
+  assert.ok(w.document.getElementById('mRdBody').innerHTML.includes('+5'), '盲盒明细包含该笔记录');
+});
