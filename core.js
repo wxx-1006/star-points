@@ -19,6 +19,43 @@ var loginRole='parent'; // 登录页当前选中角色（'parent' | 'kid'）
 var pendingLogin=null;  // PIN 验证期间挂起的家长身份 {phone,name}
 var syncStatus='off'; // off(未配置/灰) | loading(黄) | synced(绿) | error(红)
 var syncErr='';       // 最近一次同步失败提示，显示在设置页「云端同步」状态行
+/* ===== 皮肤系统：4 套主题，偏好按设备存本机（sp_theme），默认「薄荷奶青」 ===== */
+var THEME_KEY='sp_theme';
+var THEMES=[
+  {id:'mint',name:'薄荷奶青',desc:'清爽 · 呼吸感',meta:'#E7F6EF',sw:['#2FA98B','#F2BA5C','#5FA8D3']},
+  {id:'lavender',name:'雾紫星光',desc:'梦幻 · 温柔紫',meta:'#EEEAFB',sw:['#7E6FE0','#F0B65A','#69A7DD']},
+  {id:'peach',name:'蜜桃奶芙',desc:'甜暖 · 奶油粉',meta:'#FFEAE2',sw:['#E86B86','#F3B65C','#69A9D8']},
+  {id:'cream',name:'暖阳积木',desc:'经典 · 绘本黄',meta:'#FBF7EF',sw:['#EE6F5F','#F4B942','#6FA6D8']}
+];
+function themeById(id){for(var i=0;i<THEMES.length;i++)if(THEMES[i].id===id)return THEMES[i];return null}
+function curTheme(){var a=document.documentElement.getAttribute('data-theme');return themeById(a)?a:'mint'}
+function applyTheme(id,save){
+  var t=themeById(id)||THEMES[0];
+  document.documentElement.setAttribute('data-theme',t.id);
+  if(save){try{localStorage.setItem(THEME_KEY,t.id)}catch(e){}}
+  var m=document.querySelector('meta[name="theme-color"]');
+  if(m)m.setAttribute('content',t.meta);
+}
+function renderThemeList(){
+  var box=document.getElementById('themeList');
+  if(!box)return;
+  var cur=curTheme(),h='<div class="th-grid">';
+  for(var i=0;i<THEMES.length;i++){
+    var t=THEMES[i],on=t.id===cur;
+    h+='<div class="th-item'+(on?' on':'')+'" onclick="pickTheme(\''+t.id+'\')">'
+      +'<div class="th-name">'+escHtml(t.name)+(on?'<em>使用中</em>':'')+'</div>'
+      +'<div class="th-sub">'+escHtml(t.desc)+'</div>'
+      +'<div class="th-sw">';
+    for(var j=0;j<t.sw.length;j++)h+='<i style="background:'+t.sw[j]+'"></i>';
+    h+='</div></div>';
+  }
+  h+='</div><div class="sync-hint" style="margin-top:12px">皮肤只保存在当前设备，家长端和孩子端可各自选择。</div>';
+  box.innerHTML=h;
+}
+function openThemeSheet(){renderThemeList();var el=document.getElementById('mTheme');if(el)el.classList.add('show')}
+function closeThemeSheet(){var el=document.getElementById('mTheme');if(el)el.classList.remove('show')}
+function pickTheme(id){applyTheme(id,true);renderThemeList()}
+try{applyTheme(curTheme(),false)}catch(e){}
 function getSyncToken(){try{return localStorage.getItem(TOKEN_KEY)||''}catch(e){return ''}}
 function getUsers(){try{var r=localStorage.getItem(USER_KEY);if(r)return JSON.parse(r)}catch(e){}return[]}
 function saveUsers(u){try{localStorage.setItem(USER_KEY,JSON.stringify(u))}catch(e){}}

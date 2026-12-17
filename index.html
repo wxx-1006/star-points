@@ -9,11 +9,13 @@
 <title>赚星账本</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='8' y='36' width='84' height='56' rx='14' fill='%23EE6F5F'/><circle cx='34' cy='36' r='13' fill='%23EE6F5F'/><circle cx='66' cy='36' r='13' fill='%23EE6F5F'/></svg>">
+<script>try{var _t=localStorage.getItem('sp_theme')||'mint';document.documentElement.setAttribute('data-theme',_t)}catch(e){document.documentElement.setAttribute('data-theme','mint')}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <div class="header" id="mainHeader">
+  <button class="theme-btn" id="themeBtn" onclick="openThemeSheet()"><i aria-hidden="true"></i>皮肤</button>
   <h1><span class="logo-brick" aria-hidden="true"></span>赚星账本</h1>
   <div class="sub" id="hd"></div>
   <button class="user-switch" id="userSwitch" onclick="showSwitchModal()" style="display:none">
@@ -572,6 +574,18 @@
   </div>
 </div>
 
+<!-- 皮肤选择弹窗 -->
+<div class="mo" id="mTheme" onclick="if(event.target===this)closeThemeSheet()">
+  <div class="ml">
+    <span class="ml-handle" aria-hidden="true"></span>
+    <div class="ml-header">
+      <div class="ml-title">选择皮肤</div>
+      <button class="ml-close" onclick="closeThemeSheet()">✕</button>
+    </div>
+    <div class="ml-body" id="themeList"></div>
+  </div>
+</div>
+
 <!-- 用户切换弹窗 -->
 <div class="switch-modal" id="switchModal">
   <div class="switch-card" onclick="event.stopPropagation()">
@@ -586,12 +600,12 @@
 
 <!-- ?v= 版本号：GitHub Pages 的静态资源默认缓存 10 分钟，改了代码不换版本号，
      手机/平板会继续跑旧 JS（表现为「改了半天没生效、问题反复」）。每次发版把 v 往上加一位。 -->
-<script src="quiz.js?v=1.5.13"></script>
-<script src="core.js?v=1.5.13"></script>
-<script src="sync.js?v=1.5.13"></script>
-<script src="ledger.js?v=1.5.13"></script>
-<script src="checkin.js?v=1.5.13"></script>
-<script src="focus-sync.js?v=1.5.13"></script>
+<script src="quiz.js?v=1.6.0"></script>
+<script src="core.js?v=1.6.0"></script>
+<script src="sync.js?v=1.6.0"></script>
+<script src="ledger.js?v=1.6.0"></script>
+<script src="checkin.js?v=1.6.0"></script>
+<script src="focus-sync.js?v=1.6.0"></script>
 <script>
 // 初始化：检查登录状态（孩子会话优先，其次家长会话）
 (function init(){
