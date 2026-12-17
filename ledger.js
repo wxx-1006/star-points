@@ -985,7 +985,7 @@ function renderReport(){
   var maxCat=catsArr.length?catsArr[0].p:1;
   var catHtml='';
   for(i=0;i<catsArr.length;i++){
-    var oc=catsArr[i].sys?(catsArr[i].n==='答题奖励'?'openRdQuizR()':'openRdCkR()'):('openRdCat(\''+catsArr[i].n+'\')');
+    var oc=catsArr[i].sys===2?'openRdBlindR()':(catsArr[i].sys?(catsArr[i].n==='答题奖励'?'openRdQuizR()':'openRdCkR()'):('openRdCat(\''+catsArr[i].n+'\')'));
     catHtml+='<div class="rp-row" onclick="'+oc+'"><span class="rp-cat">'+escHtml(catsArr[i].n)+'</span>'
       +'<span class="rp-track"><i style="width:'+Math.round(catsArr[i].p/maxCat*100)+'%;background:'+catsArr[i].c+'"></i></span>'
       +'<span class="rp-val num">+'+catsArr[i].p+'</span></div>';

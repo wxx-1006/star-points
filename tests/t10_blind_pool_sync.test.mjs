@@ -172,6 +172,9 @@ test('报告页：盲盒积分单独成「盲盒奖励」，不再混进「打�
   w.renderReport();
   const html = w.document.getElementById('reportBody').innerHTML;
   assert.ok(html.includes('盲盒奖励'), '应有独立的「盲盒奖励」项');
+  const row = [...w.document.querySelectorAll('#reportBody .rp-row')].find((el) => el.textContent.includes('盲盒奖励'));
+  assert.ok(row, '应有盲盒奖励行');
+  assert.equal(row.getAttribute('onclick'), 'openRdBlindR()', '点击盲盒奖励必须打开盲盒明细（不是打卡明细）');
   assert.ok(/盲盒奖励[\s\S]{0,400}\+5/.test(html) || html.includes('+5'), '盲盒分值计入该项');
   /* 「打卡」分类应只剩手动 +7，而不是 +12 */
   const m = html.match(/rp-cat">打卡<\/span>[\s\S]*?rp-val num">\+(\d+)/);
