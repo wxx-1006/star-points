@@ -22,10 +22,10 @@ var syncErr='';       // 最近一次同步失败提示，显示在设置页「�
 /* ===== 皮肤系统：4 套主题，偏好按设备存本机（sp_theme），默认「薄荷奶青」 ===== */
 var THEME_KEY='sp_theme';
 var THEMES=[
-  {id:'mint',name:'薄荷奶青',desc:'清爽 · 呼吸感',meta:'#E7F6EF',sw:['#2FA98B','#F2BA5C','#5FA8D3']},
-  {id:'lavender',name:'雾紫星光',desc:'梦幻 · 温柔紫',meta:'#EEEAFB',sw:['#7E6FE0','#F0B65A','#69A7DD']},
-  {id:'peach',name:'蜜桃奶芙',desc:'甜暖 · 奶油粉',meta:'#FFEAE2',sw:['#E86B86','#F3B65C','#69A9D8']},
-  {id:'cream',name:'暖阳积木',desc:'经典 · 绘本黄',meta:'#FBF7EF',sw:['#EE6F5F','#F4B942','#6FA6D8']}
+  {id:'mint',name:'薄荷奶青',desc:'清爽 · 呼吸感',meta:'#E7F6EF',sw:['#2FA98B','#F2BA5C','#5FA8D3'],pv:{bg:'#E7F6EF',bg2:'#F3FAF7',soft:'#D8EEE5'}},
+  {id:'lavender',name:'雾紫星光',desc:'梦幻 · 温柔紫',meta:'#EEEAFB',sw:['#7E6FE0','#F0B65A','#69A7DD'],pv:{bg:'#EEEAFB',bg2:'#F7F5FC',soft:'#E2DDF5'}},
+  {id:'peach',name:'蜜桃奶芙',desc:'甜暖 · 奶油粉',meta:'#FFEAE2',sw:['#E86B86','#F3B65C','#69A9D8'],pv:{bg:'#FFEAE2',bg2:'#FFF5F0',soft:'#F7DDD4'}},
+  {id:'cream',name:'暖阳积木',desc:'经典 · 绘本黄',meta:'#FBF7EF',sw:['#EE6F5F','#F4B942','#6FA6D8'],pv:{bg:'#FBF3E3',bg2:'#FBF7EF',soft:'#EEE6D5'}}
 ];
 function themeById(id){for(var i=0;i<THEMES.length;i++)if(THEMES[i].id===id)return THEMES[i];return null}
 function curTheme(){var a=document.documentElement.getAttribute('data-theme');return themeById(a)?a:'mint'}
@@ -41,15 +41,20 @@ function renderThemeList(){
   if(!box)return;
   var cur=curTheme(),h='<div class="th-grid">';
   for(var i=0;i<THEMES.length;i++){
-    var t=THEMES[i],on=t.id===cur;
-    h+='<div class="th-item'+(on?' on':'')+'" onclick="pickTheme(\''+t.id+'\')">'
-      +'<div class="th-name">'+escHtml(t.name)+(on?'<em>使用中</em>':'')+'</div>'
-      +'<div class="th-sub">'+escHtml(t.desc)+'</div>'
-      +'<div class="th-sw">';
-    for(var j=0;j<t.sw.length;j++)h+='<i style="background:'+t.sw[j]+'"></i>';
-    h+='</div></div>';
+    var t=THEMES[i],on=t.id===cur,pv=t.pv||{bg:t.meta,bg2:t.meta,soft:t.meta};
+    h+='<button type="button" class="th-card'+(on?' on':'')+'" aria-pressed="'+(on?'true':'false')+'" onclick="pickTheme(\''+t.id+'\')">'
+      +'<span class="th-prev" style="background:linear-gradient(165deg,'+pv.bg+' 0%,'+pv.bg2+' 100%)">'
+      +'<span class="th-prev-card">'
+      +'<span class="th-prev-bar" style="background:'+t.sw[0]+'"></span>'
+      +'<span class="th-prev-line" style="background:'+pv.soft+'"></span>'
+      +'<span class="th-prev-line short" style="background:'+pv.soft+'"></span>'
+      +'<span class="th-prev-dots"><i style="background:'+t.sw[0]+'"></i><i style="background:'+t.sw[1]+'"></i><i style="background:'+t.sw[2]+'"></i></span>'
+      +'</span></span>'
+      +'<span class="th-meta"><span class="th-name">'+escHtml(t.name)+'</span><span class="th-check" aria-hidden="true"></span></span>'
+      +'<span class="th-sub">'+escHtml(t.desc)+'</span>'
+      +'</button>';
   }
-  h+='</div><div class="sync-hint" style="margin-top:12px">皮肤只保存在当前设备，家长端和孩子端可各自选择。</div>';
+  h+='</div>';
   box.innerHTML=h;
 }
 function openThemeSheet(){renderThemeList();var el=document.getElementById('mTheme');if(el)el.classList.add('show')}

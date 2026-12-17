@@ -9,13 +9,13 @@
 <title>赚星账本</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='8' y='36' width='84' height='56' rx='14' fill='%23EE6F5F'/><circle cx='34' cy='36' r='13' fill='%23EE6F5F'/><circle cx='66' cy='36' r='13' fill='%23EE6F5F'/></svg>">
-<script>try{var _t=localStorage.getItem('sp_theme')||'mint';document.documentElement.setAttribute('data-theme',_t)}catch(e){document.documentElement.setAttribute('data-theme','mint')}</script>
-<link rel="stylesheet" href="style.css">
+<script>try{var _t=localStorage.getItem('sp_theme');var _ok={'mint':1,'lavender':1,'peach':1,'cream':1};document.documentElement.setAttribute('data-theme',_ok[_t]?_t:'mint')}catch(e){document.documentElement.setAttribute('data-theme','mint')}</script>
+<link rel="stylesheet" href="style.css?v=1.6.1">
 </head>
 <body>
 
 <div class="header" id="mainHeader">
-  <button class="theme-btn" id="themeBtn" onclick="openThemeSheet()"><i aria-hidden="true"></i>皮肤</button>
+  <button class="theme-btn" id="themeBtn" aria-label="切换皮肤" title="切换皮肤" onclick="openThemeSheet()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2a8.8 8.8 0 1 0 0 17.6c1.15 0 1.95-.78 1.95-1.75 0-.62-.28-1.02-.5-1.46-.22-.42-.32-.8-.32-1.2 0-.9.72-1.5 1.72-1.5h1.1a4.85 4.85 0 0 0 4.85-4.85c0-3.78-3.86-6.84-8.8-6.84Z"/><circle cx="7.6" cy="11.7" r="1.15"/><circle cx="10.4" cy="8" r="1.15"/><circle cx="14.6" cy="8.3" r="1.15"/><circle cx="17.2" cy="11.5" r="1.15"/></svg></button>
   <h1><span class="logo-brick" aria-hidden="true"></span>赚星账本</h1>
   <div class="sub" id="hd"></div>
   <button class="user-switch" id="userSwitch" onclick="showSwitchModal()" style="display:none">
@@ -576,11 +576,14 @@
 
 <!-- 皮肤选择弹窗 -->
 <div class="mo" id="mTheme" onclick="if(event.target===this)closeThemeSheet()">
-  <div class="ml">
+  <div class="ml th-sheet">
     <span class="ml-handle" aria-hidden="true"></span>
-    <div class="ml-header">
-      <div class="ml-title">选择皮肤</div>
-      <button class="ml-close" onclick="closeThemeSheet()">✕</button>
+    <div class="th-head">
+      <div>
+        <div class="th-title">选择皮肤</div>
+        <div class="th-desc">只保存在当前设备，家长端和孩子端可各自挑选</div>
+      </div>
+      <button class="ml-close" aria-label="关闭" onclick="closeThemeSheet()">✕</button>
     </div>
     <div class="ml-body" id="themeList"></div>
   </div>
@@ -600,12 +603,12 @@
 
 <!-- ?v= 版本号：GitHub Pages 的静态资源默认缓存 10 分钟，改了代码不换版本号，
      手机/平板会继续跑旧 JS（表现为「改了半天没生效、问题反复」）。每次发版把 v 往上加一位。 -->
-<script src="quiz.js?v=1.6.0"></script>
-<script src="core.js?v=1.6.0"></script>
-<script src="sync.js?v=1.6.0"></script>
-<script src="ledger.js?v=1.6.0"></script>
-<script src="checkin.js?v=1.6.0"></script>
-<script src="focus-sync.js?v=1.6.0"></script>
+<script src="quiz.js?v=1.6.1"></script>
+<script src="core.js?v=1.6.1"></script>
+<script src="sync.js?v=1.6.1"></script>
+<script src="ledger.js?v=1.6.1"></script>
+<script src="checkin.js?v=1.6.1"></script>
+<script src="focus-sync.js?v=1.6.1"></script>
 <script>
 // 初始化：检查登录状态（孩子会话优先，其次家长会话）
 (function init(){

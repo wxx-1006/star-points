@@ -629,17 +629,31 @@ html[data-theme="cream"] body{background:linear-gradient(180deg,#FBF7EF 0%,#FBF7
 html[data-theme="mint"] .header,html[data-theme="lavender"] .header,html[data-theme="peach"] .header,html[data-theme="cream"] .header{background:transparent}
 html[data-theme="mint"] .header.scrolled,html[data-theme="lavender"] .header.scrolled,html[data-theme="peach"] .header.scrolled,html[data-theme="cream"] .header.scrolled{background:var(--card)}
 
-/* 顶栏左侧皮肤入口 */
-.theme-btn{position:absolute;top:10px;left:16px;display:flex;align-items:center;gap:5px;background:var(--card);border:var(--bd);border-radius:var(--r-full);padding:5px 10px;color:var(--ink2);font:var(--f-cap);font-weight:600;cursor:pointer;transition:transform .15s;z-index:50}
-.theme-btn:active{transform:scale(.95)}
-.theme-btn i{width:9px;height:9px;border-radius:var(--r-full);background:linear-gradient(135deg,var(--primary),var(--yellow));display:block}
-/* 皮肤选择面板 */
-.th-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.th-item{background:var(--fill);border:1.5px solid transparent;border-radius:var(--r-m);padding:12px;cursor:pointer;transition:border-color .2s,background .2s,transform .15s}
-.th-item:active{transform:scale(.97)}
-.th-item.on{border-color:var(--primary);background:var(--card);box-shadow:0 0 0 3px var(--primary-l)}
-.th-name{font:var(--f-item);font-weight:700;color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:6px}
-.th-name em{font:normal 600 10px/1 var(--ff);color:var(--primary-deep);background:var(--primary-l);border-radius:var(--r-full);padding:4px 7px}
-.th-sub{font:var(--f-cap);color:var(--ink2);margin-top:3px}
-.th-sw{display:flex;gap:4px;margin-top:9px}
-.th-sw i{width:18px;height:18px;border-radius:6px}
+/* 顶栏左侧皮肤入口：白色圆形图标按钮，图标颜色跟随当前主题主色 */
+.theme-btn{position:absolute;top:8px;left:16px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;background:var(--card);border:var(--bd);border-radius:var(--r-full);color:var(--primary);cursor:pointer;box-shadow:var(--sh-card);transition:transform .15s,box-shadow .15s;z-index:50;-webkit-tap-highlight-color:transparent}
+.theme-btn:active{transform:scale(.92)}
+.theme-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;display:block}
+.theme-btn svg circle{fill:currentColor;stroke:none}
+/* 皮肤选择面板：顶部标题 + 2 列皮肤预览卡 */
+.th-head{display:flex;align-items:flex-start;gap:10px;padding:14px 16px 4px}
+.th-title{font:var(--f-h2);font-weight:700;color:var(--ink)}
+.th-desc{font:var(--f-cap);color:var(--ink2);margin-top:4px;line-height:1.5}
+.th-sheet .ml-body{padding:14px 16px 22px}
+.th-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.th-card{display:block;width:100%;text-align:left;background:var(--fill);border:1.5px solid transparent;border-radius:var(--r-m);padding:8px 8px 10px;cursor:pointer;font:inherit;color:var(--ink);transition:border-color .2s,background .2s,box-shadow .2s,transform .15s;-webkit-tap-highlight-color:transparent}
+.th-card:active{transform:scale(.97)}
+.th-card.on{background:var(--card);border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-l)}
+.th-prev{display:block;height:78px;border-radius:11px;padding:9px;overflow:hidden}
+.th-prev-card{display:flex;flex-direction:column;align-items:flex-start;gap:5px;height:100%;background:#fff;border-radius:8px;padding:8px 9px;box-shadow:0 2px 6px rgba(60,50,40,.10)}
+.th-prev-bar{display:block;width:26px;height:6px;border-radius:4px}
+.th-prev-line{display:block;width:100%;height:4px;border-radius:3px}
+.th-prev-line.short{width:64%}
+.th-prev-dots{display:flex;gap:3px;margin-top:auto;align-self:flex-end}
+.th-prev-dots i{display:block;width:7px;height:7px;border-radius:var(--r-full)}
+.th-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:9px;padding:0 2px}
+.th-name{font:var(--f-item);font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th-check{width:18px;height:18px;border-radius:var(--r-full);border:1.5px solid var(--line);flex:none;display:flex;align-items:center;justify-content:center;transition:background .2s,border-color .2s}
+.th-check::after{content:'';width:8px;height:4px;border-left:2px solid var(--card);border-bottom:2px solid var(--card);transform:rotate(-45deg) translate(1px,-1px);opacity:0}
+.th-card.on .th-check{background:var(--primary);border-color:var(--primary)}
+.th-card.on .th-check::after{opacity:1}
+.th-sub{display:block;font:var(--f-cap);color:var(--ink2);margin-top:2px;padding:0 2px}
