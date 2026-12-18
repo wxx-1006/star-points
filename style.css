@@ -530,6 +530,17 @@ body.kid-mode{padding-bottom:72px}
 .ck-b.p{background:#E8F5E4;color:#3E7D33}
 .ck-b:active{opacity:.75}
 .ck-prog{display:flex;align-items:center;gap:10px;margin:12px 16px 0}
+/* 当日打卡完成率卡片：完成数 / 任务总数 × 100% */
+.ck-rate{margin:12px 16px 0;background:var(--card);border:var(--bd);border-radius:var(--r-m);padding:12px 14px;box-shadow:var(--sh-card)}
+.ck-rate-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ck-rate-label{font:600 12px/1.4 var(--ff);color:var(--ink2)}
+.ck-rate-num{font:600 11px/1.4 var(--ff);color:var(--ink2);font-variant-numeric:tabular-nums}
+.ck-rate-mid{display:flex;align-items:center;gap:12px;margin-top:6px}
+.ck-rate-pct{font:800 26px/1.1 var(--ff);color:var(--primary-deep);font-variant-numeric:tabular-nums;min-width:72px}
+.ck-rate-bar{flex:1;height:10px;border-radius:var(--r-full);background:var(--fill);overflow:hidden}
+.ck-rate-bar i{display:block;height:100%;border-radius:var(--r-full);background:linear-gradient(90deg,var(--primary),var(--primary-deep));transition:width .3s}
+.ck-rate-note{margin-top:6px;font:500 11px/1.5 var(--ff);color:var(--ink2)}
+.ck-rate.full{border-color:var(--primary);background:linear-gradient(160deg,var(--card) 55%,var(--primary-l))}
 .ck-motivate{margin:10px 16px 0;padding:8px 12px;border-radius:12px;background:rgba(255,205,90,.16);border:1px solid rgba(255,205,90,.42);color:var(--txt);font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ck-motivate b{color:var(--red-deep)}
 .ck-motivate-msg{font-weight:600;color:var(--dim)}

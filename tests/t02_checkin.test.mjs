@@ -447,6 +447,40 @@ test('打卡页：顶部日期/进度/统计整块已移除（改由日历选日
   assert.ok(!html.includes('ck-sum'), '完成/已得统计行已移除');
 });
 
+test('打卡页：顶部展示当日打卡完成率（完成数/任务总数×100%）', async () => {
+  const w = await setup();
+  w.ckPullAt = Date.now();
+  seedCkTasks(w, PHONE, [
+    { id: 'a', name: '语文', subj: 'chinese', pt: 5, recur: { type: 'daily' } },
+    { id: 'b', name: '数学', subj: 'math', pt: 5, recur: { type: 'daily' } },
+    { id: 'c', name: '英语', subj: 'english', pt: 5, recur: { type: 'daily' } },
+    { id: 'd', name: '科学', subj: 'science', pt: 5, recur: { type: 'daily' } },
+  ]);
+  const htmlOf = () => { w.ckShow(); return w.document.getElementById('ckList').innerHTML; };
+  let html = htmlOf();
+  assert.ok(html.includes('ck-rate'), '应有完成率卡片');
+  assert.ok(html.includes('今日打卡完成率'), '默认展示今日完成率');
+  assert.ok(html.includes('>0%<') && html.includes('已完成 0/4 项'), '全部未完成 → 0%');
+
+  const b = w.ckBucket(), ds = w.today();
+  b[ds] = { a: { d: 1 }, b: { c: 1 }, c: { d: 1, mk: 2 } }; /* b 仅待确认不算完成；c 已补卡算完成 */
+  w.ckSaveBucket(b);
+  html = htmlOf();
+  assert.ok(html.includes('>50%<') && html.includes('已完成 2/4 项'), '2/4 = 50%，待确认不计入完成');
+  assert.ok(html.includes('还有 2 项待完成'));
+
+  b[ds] = { a: { d: 1 }, b: { d: 1 }, c: { d: 1 }, d: { d: 1 } };
+  w.ckSaveBucket(b);
+  html = htmlOf();
+  assert.ok(html.includes('>100%<') && html.includes('已完成 4/4 项'), '4/4 = 100%');
+  assert.ok(html.includes('ck-rate full') && html.includes('任务全部完成'), '满勤高亮');
+
+  /* 日历切到其他日期时，按所选日期的任务与完成情况计算 */
+  w.ckDate = w.ckAddDays(ds, 1);
+  html = htmlOf();
+  assert.ok(html.includes('当日打卡完成率') && html.includes('>0%<'), '非今日选日显示当日口径');
+});
+
 test('日历：默认只显示本周 7 天，点击展开显示整月', async () => {
   const w = await setup();
   w.ckCalOpen = false;

@@ -925,6 +925,23 @@ function ckMustSweep(now){ // 必打卡结算：任务日 24 点后（次日 00:
   if(changed){ckSaveBucket(b);ckQueue()}
   if(anyPenalty){sd(ad);toast('必打卡任务有超时未完成，已自动扣分','err')}
 }
+function ckRateHtml(tasks,b){ // 当日打卡完成率 = 已完成任务数 / 当日任务总数 × 100%（"已完成"含已补卡；待确认不算完成）
+  var total=tasks.length,done=0;
+  for(var i=0;i<total;i++){
+    var t=tasks[i],k=ckKeyFor(ckDate,t),st=(b[k]&&b[k][t.id])||{};
+    if(st.d)done++;
+  }
+  if(!total)return '';
+  var pct=Math.round(done/total*100),full=done>=total;
+  var isToday=ckDate===today();
+  return '<div class="ck-rate'+(full?' full':'')+'">'
+    +'<div class="ck-rate-top"><span class="ck-rate-label">'+(isToday?'今日':'当日')+'打卡完成率</span>'
+    +'<span class="ck-rate-num">已完成 '+done+'/'+total+' 项</span></div>'
+    +'<div class="ck-rate-mid"><b class="ck-rate-pct">'+pct+'%</b>'
+    +'<div class="ck-rate-bar"><i style="width:'+pct+'%"></i></div></div>'
+    +'<div class="ck-rate-note">'+(full?'任务全部完成，继续保持！':'还有 '+(total-done)+' 项待完成')+'</div>'
+    +'</div>';
+}
 function ckShow(){
   var host=document.getElementById('ckList');
   if(!host||!currentUser)return;
@@ -945,7 +962,7 @@ function ckShow(){
   else if(ckSyncErr)syncHtml='<span class="ck-sync err" onclick="ckSyncPush()" title="点击立即重试">同步异常：'+escHtml(ckSyncErr)+'</span>';
   else if(hasCkPending())syncHtml='<span class="ck-sync">待同步…</span>'; // 已同步时不显示任何状态文字
   var maxD=ckAddDays(today(),7);
-  var html=''; /* 日期由下方日历选择：不再显示日期标题/进度条/统计行，避免信息冗余 */
+  var html=''; /* 日期由下方日历选择：不显示日期标题/统计行；顶部仅保留「当日打卡完成率」卡片 */
   if(!tasks.length){ // 全新账号：无任务，引导家长自行创建
     html+='<div class="es" style="padding:40px 16px">'+esBricks()+'<div class="et">'+(sessionRole==='parent'?'还没有打卡任务，点右上角「管理任务」创建':'家长还没有创建打卡任务哦')+'</div></div>';
     host.innerHTML=html;
@@ -954,7 +971,8 @@ function ckShow(){
     return;
   }
   var i;
-  html+=ckMotivate()
+  html+=ckRateHtml(tasks,b)
+    +ckMotivate()
     +ckBadgesHtml()
     +ckCalendarHtml()
     +ckBlindboxHtml();
