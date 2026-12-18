@@ -156,6 +156,24 @@ test('打卡状态与选中态底色强化：未打卡浅红 / 部分完成浅�
   }
 });
 
+test('专注页签与主应用统一主题：沿用曜石蓝 token、清除旧蓝/暖色与发光', () => {
+  const html = readFileSync(INDEX_PATH.replace('index.html', 'focus.html'), 'utf8');
+  const css = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
+  assert.ok(html.includes('<meta name="theme-color" content="#EEF3F5" />'), '专注页状态栏底色同步');
+  for (const kv of ['--bg:#EEF3F5', '--card:#FFFFFF', '--card2:#E9F0F3', '--line:#DCE5EA', '--txt:#1C2A33', '--primary:#1F5FBF', '--primary-mid:#C8DDF9', '--success:#187A50', '--danger:#C23B36']) {
+    assert.ok(css.includes(kv), '专注页缺少统一 token：' + kv);
+  }
+  for (const old of ['#e6f1fa', '#d8e8f6', '#bfd6ea', '#6aa5dc', '#3f7cbf', '#FBF7EF', '#F6F1E7', '#EE6F5F', '#C9503F', '#d9823d']) {
+    assert.ok(!css.includes(old), '专注页旧主题色已清除：' + old);
+  }
+  assert.ok(!/radial-gradient|0 0 14px/.test(css), '背景改平涂、标题圆点去发光');
+  assert.ok(!/html\.fx-embedded\s*\{/.test(css), '嵌入模式不再覆盖一套暖色主题');
+  assert.ok(css.includes('.tab.on{ background:var(--primary); color:var(--on-primary)'), '专注页签选中与主应用一致：主色实底白字');
+  assert.ok(css.includes('.seg button.on{ background:var(--primary); color:var(--on-primary)'), '分段选中主色实底');
+  assert.ok(css.includes('.btn.primary{ background:var(--primary); border-color:var(--primary); color:var(--on-primary)'), '主按钮统一品牌蓝/白字');
+  assert.ok(css.includes('@media (prefers-reduced-motion:reduce)'), '专注页尊重减少动态效果');
+});
+
 test('页面与交互基本可用：标签栏/主按钮仍正常，manifest 与状态栏跟随新底色', async () => {
   const w = await loadIndex();
   assert.ok(w.document.querySelector('.tb'), '底部导航存在');
