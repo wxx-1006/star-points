@@ -314,7 +314,7 @@ test('日历墙：当月每天一格，完成日点亮', async () => {
   w.ckSaveBucket(b);
   const html = w.ckCalendarHtml();
   assert.ok(html.includes('ck-cal'), '应渲染日历网格');
-  assert.ok(html.includes('ck-cd on'), '完成日应点亮');
+  assert.ok(html.includes('ck-cd full'), '当日任务全部完成 → 主色实底点亮');
   assert.ok(/class="ck-cd[^"]*cur/.test(html), '所选日期应有高亮');
 });
 
@@ -447,7 +447,7 @@ test('打卡页：顶部日期/进度/统计整块已移除（改由日历选日
   assert.ok(!html.includes('ck-sum'), '完成/已得统计行已移除');
 });
 
-test('打卡页：顶部展示当日打卡完成率（完成数/任务总数×100%）', async () => {
+test('日历格内展示当日完成率与完成项（完成数/任务总数×100%）', async () => {
   const w = await setup();
   w.ckPullAt = Date.now();
   seedCkTasks(w, PHONE, [
@@ -456,36 +456,52 @@ test('打卡页：顶部展示当日打卡完成率（完成数/任务总数×10
     { id: 'c', name: '英语', subj: 'english', pt: 5, recur: { type: 'daily' } },
     { id: 'd', name: '科学', subj: 'science', pt: 5, recur: { type: 'daily' } },
   ]);
+  const ds = w.today();
   const htmlOf = () => { w.ckShow(); return w.document.getElementById('ckList').innerHTML; };
   let html = htmlOf();
-  assert.ok(html.includes('ck-rate'), '应有完成率卡片');
-  assert.ok(html.includes('今日打卡完成率'), '默认展示今日完成率');
-  assert.ok(html.includes('>0%<') && html.includes('已完成 0/4 项'), '全部未完成 → 0%');
+  assert.ok(!html.includes('ck-rate'), '不再显示独立完成率大卡片');
+  assert.ok(html.includes('ck-cd none'), '有任务且 0 完成 → none 态');
+  assert.ok(html.includes('>0%<') && html.includes('>0/4<'), '今日格内展示 0% 与 0/4');
 
-  const b = w.ckBucket(), ds = w.today();
+  const b = w.ckBucket();
   b[ds] = { a: { d: 1 }, b: { c: 1 }, c: { d: 1, mk: 2 } }; /* b 仅待确认不算完成；c 已补卡算完成 */
   w.ckSaveBucket(b);
   html = htmlOf();
-  assert.ok(html.includes('>50%<') && html.includes('已完成 2/4 项'), '2/4 = 50%，待确认不计入完成');
-  assert.ok(html.includes('还有 2 项待完成'));
+  assert.ok(html.includes('ck-cd part'), '部分完成 → part 态');
+  assert.ok(html.includes('>50%<') && html.includes('>2/4<'), '2/4 = 50%，待确认不计入完成');
+  assert.ok(!html.includes('>33%<'), '不会按 1/3 错误计算');
 
   b[ds] = { a: { d: 1 }, b: { d: 1 }, c: { d: 1 }, d: { d: 1 } };
   w.ckSaveBucket(b);
   html = htmlOf();
-  assert.ok(html.includes('>100%<') && html.includes('已完成 4/4 项'), '4/4 = 100%');
-  assert.ok(html.includes('ck-rate full') && html.includes('任务全部完成'), '满勤高亮');
+  assert.ok(html.includes('ck-cd full'), '全部完成 → full 态');
+  assert.ok(html.includes('>100%<') && html.includes('>4/4<'), '4/4 = 100%');
 
-  /* 日历切到其他日期时，按所选日期的任务与完成情况计算 */
-  w.ckDate = w.ckAddDays(ds, 1);
-  html = htmlOf();
-  assert.ok(html.includes('当日打卡完成率') && html.includes('>0%<'), '非今日选日显示当日口径');
+  /* 未来日期：格子显示计划任务数（共 N 项），不显示 0% */
+  html = w.ckCalendarHtml(); /* 周视图：本周内挑一个未来日 */
+  const wd = new Date(); const dow = wd.getDay(); const back = dow === 0 ? 6 : dow - 1;
+  wd.setDate(wd.getDate() - back);
+  const futureDs = [];
+  for (let i = 0; i < 7; i++) { const d = new Date(wd); d.setDate(wd.getDate() + i); futureDs.push(w.ckFmtD(d)); }
+  const fut = futureDs.find((x) => x > ds);
+  const cellOf = (h, dayStr) => {
+    const i = h.indexOf("ckCalPick('" + dayStr + "')");
+    return i < 0 ? '' : h.slice(h.lastIndexOf('<span', i), h.indexOf('</span></span>', i) + 14);
+  };
+  if (fut) {
+    const c = cellOf(html, fut);
+    assert.ok(c.includes('ck-cd futur') && c.includes('共4项'), '未来计划日显示共 N 项');
+  }
+  /* 每个日期格都有无障碍说明（完成率/完成项） */
+  const todayCell = cellOf(html, ds);
+  assert.ok(todayCell.includes('完成率 100%') && todayCell.includes('已完成 4/4 项'), 'aria-label 含完成率与完成项');
 });
 
 test('日历：默认只显示本周 7 天，点击展开显示整月', async () => {
   const w = await setup();
   w.ckCalOpen = false;
   const weekHtml = w.ckCalendarHtml();
-  assert.equal((weekHtml.match(/class="ck-cd/g) || []).length, 7, '默认周视图 7 格');
+  assert.equal((weekHtml.match(/class="ck-cd[ "]/g) || []).length, 7, '默认周视图 7 格');
   assert.ok(weekHtml.includes('展开月历'), '应有展开入口');
   assert.ok(weekHtml.includes('ck-wd'), '周视图有星期标签');
   w.ckCalToggle();
@@ -493,11 +509,11 @@ test('日历：默认只显示本周 7 天，点击展开显示整月', async ()
   const monthHtml = w.ckCalendarHtml();
   const daysInMonth = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
   const blanks = (new Date(new Date().getFullYear(), new Date().getMonth(), 1).getDay() + 6) % 7; /* 周一起始 */
-  assert.equal((monthHtml.match(/class="ck-cd/g) || []).length, daysInMonth + blanks, '月视图含当月全部日期与周一起始的前置空格');
+  assert.equal((monthHtml.match(/class="ck-cd[ "]/g) || []).length, daysInMonth + blanks, '月视图含当月全部日期与周一起始的前置空格');
   assert.ok(monthHtml.includes('>一<') && monthHtml.includes('>日<'), '月视图应有周一~周日表头');
   assert.ok(monthHtml.includes('收起'), '应有收起入口');
   w.ckCalToggle();
-  assert.equal((w.ckCalendarHtml().match(/class="ck-cd/g) || []).length, 7, '再点收起回周视图');
+  assert.equal((w.ckCalendarHtml().match(/class="ck-cd[ "]/g) || []).length, 7, '再点收起回周视图');
 });
 
 test('删除任务：历史加分与记录保留，任务定义转入退役快照', async () => {

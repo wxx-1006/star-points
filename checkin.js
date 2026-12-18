@@ -169,42 +169,66 @@ function ckBadgesHtml(){ // 连续打卡徽章：达到即点亮，不写文字
 var ckCalYM=null; // 日历当前显示的年月（可翻看历史月份）
 var ckCalOpen=false; // 默认只显示本周；点「展开月历」显示整月
 function ckCalToggle(){ ckCalOpen=!ckCalOpen; ckShow(); }
-function ckCalendarHtml(){ // 打卡日历：默认本周 7 天，展开为整月；点日期跳到那天、高亮跟随所选日期
+function ckDayStat(b,ds){ // 某天打卡统计：{total,done,pct}；st.d 才算完成（待确认不算、已补卡算）
+  var tasks=ckTasksFor(ds),done=0;
+  for(var i=0;i<tasks.length;i++){
+    var t=tasks[i],k=ckKeyFor(ds,t),st=(b[k]&&b[k][t.id])||{};
+    if(st.d)done++;
+  }
+  var total=tasks.length;
+  return {total:total,done:done,pct:total?Math.round(done/total*100):0};
+}
+function ckDayCell(b,ds,label,extra){ // 日历格子：日期 + 完成率 + 完成项 + 迷你进度条
+  var s=ckDayStat(b,ds),future=ds>today(),full=s.total>0&&s.done>=s.total;
+  var cls='ck-cd'+(extra?' '+extra:'');
+  if(!s.total)cls+=' free';
+  else if(future)cls+=' futur';
+  else cls+=full?' full':(s.done?' part':' none');
+  if(ds===ckDate)cls+=' cur';
+  var inner='<span class="ck-cd-d">'+label+'</span>';
+  if(s.total){
+    if(future)inner+='<span class="ck-cd-plan">共'+s.total+'项</span>';
+    else inner+='<span class="ck-cd-pct">'+s.pct+'%</span>'
+      +'<span class="ck-cd-num">'+s.done+'/'+s.total+'</span>'
+      +'<span class="ck-cd-bar"><i style="width:'+s.pct+'%"></i></span>';
+  }
+  return '<span class="'+cls+'" onclick="ckCalPick(\''+ds+'\')" role="button" aria-label="'+ds+' 完成率 '+(s.total?s.pct+'%，已完成 '+s.done+'/'+s.total+' 项':(future?'共 '+s.total+' 项计划':'无任务'))+'">'+inner+'</span>';
+}
+function ckCalendarHtml(){ // 打卡日历：默认本周 7 天，展开为整月；格内直接展示当日完成率与完成项，点日期切任务列表
   var b=ckBucket(),now=new Date();
   if(!ckCalYM)ckCalYM={y:now.getFullYear(),m:now.getMonth()};
   var y=ckCalYM.y,m=ckCalYM.m;
   var head='<div class="sec-h"><div class="st-t">打卡日历</div>'
     +'<span class="ck-cal-toggle" onclick="ckCalToggle()">'+(ckCalOpen?'收起 ▴':'展开月历 ▾')+'</span></div>';
+  var wdHead='<div class="ck-cal ck-cal-week"><span class="ck-wd">一</span><span class="ck-wd">二</span><span class="ck-wd">三</span><span class="ck-wd">四</span><span class="ck-wd">五</span><span class="ck-wd">六</span><span class="ck-wd">日</span></div>';
+  var note='<div class="ck-cal-note"><span class="ck-lg part"></span>部分完成 <span class="ck-lg full"></span>全部完成 · 格内为当日完成率与完成项</div>';
   if(!ckCalOpen){ /* 周视图：本周一 ~ 本周日 */
     var wd=new Date(),dow=wd.getDay(),back=(dow===0)?6:(dow-1);
     wd.setDate(wd.getDate()-back);
-    var labs='',cells='',names=['一','二','三','四','五','六','日'];
+    var cells='';
     for(var wi=0;wi<7;wi++){
       var wds=ckFmtD(wd);
-      labs+='<span class="ck-wd">'+names[wi]+'</span>';
-      cells+='<span class="ck-cd'+(ckDayDone(b,wds)?' on':'')+(wds===ckDate?' cur':'')+'" onclick="ckCalPick(\''+wds+'\')">'+wd.getDate()+'</span>';
+      cells+=ckDayCell(b,wds,wd.getDate());
       wd.setDate(wd.getDate()+1);
     }
-    return '<div class="sec" style="margin-top:14px">'+head
-      +'<div class="ck-cal ck-cal-week">'+labs+'</div>'
-      +'<div class="ck-cal ck-cal-week">'+cells+'</div></div>';
+    return '<div class="sec ck-cal-sec">'+head+wdHead
+      +'<div class="ck-cal ck-cal-week">'+cells+'</div>'+note+'</div>';
   }
   var days=new Date(y,m+1,0).getDate();
   var firstDow=(new Date(y,m,1).getDay()+6)%7; /* 0=周一：与周视图、盲盒统计口径一致（周一为一周首日） */
   var p2=function(n){return (n<10?'0':'')+n};
-  var weekHead='<div class="ck-cal ck-cal-week"><span class="ck-wd">一</span><span class="ck-wd">二</span><span class="ck-wd">三</span><span class="ck-wd">四</span><span class="ck-wd">五</span><span class="ck-wd">六</span><span class="ck-wd">日</span></div>';
   var cells='';
   for(var i=0;i<firstDow;i++)cells+='<span class="ck-cd empty"></span>';
   for(var d=1;d<=days;d++){
     var ds=y+'-'+p2(m+1)+'-'+p2(d);
-    cells+='<span class="ck-cd'+(ckDayDone(b,ds)?' on':'')+(ds===ckDate?' cur':'')+'" onclick="ckCalPick(\''+ds+'\')">'+d+'</span>';
+    cells+=ckDayCell(b,ds,d);
   }
-  return '<div class="sec" style="margin-top:14px">'+head
+  return '<div class="sec ck-cal-sec">'+head
     +'<div class="ck-cal-h"><button type="button" onclick="ckCalShift(-1)" aria-label="上个月">‹</button>'
     +'<span class="ck-ym">'+y+' 年 '+(m+1)+' 月</span>'
     +'<button type="button" onclick="ckCalShift(1)" aria-label="下个月">›</button></div>'
-    +weekHead
-    +'<div class="ck-cal">'+cells+'</div></div>';
+    +wdHead
+    +'<div class="ck-cal">'+cells+'</div>'+note+'</div>';
 }
 function ckCalShift(n){ // 翻月（上/下）
   if(!ckCalYM)return;
@@ -925,23 +949,6 @@ function ckMustSweep(now){ // 必打卡结算：任务日 24 点后（次日 00:
   if(changed){ckSaveBucket(b);ckQueue()}
   if(anyPenalty){sd(ad);toast('必打卡任务有超时未完成，已自动扣分','err')}
 }
-function ckRateHtml(tasks,b){ // 当日打卡完成率 = 已完成任务数 / 当日任务总数 × 100%（"已完成"含已补卡；待确认不算完成）
-  var total=tasks.length,done=0;
-  for(var i=0;i<total;i++){
-    var t=tasks[i],k=ckKeyFor(ckDate,t),st=(b[k]&&b[k][t.id])||{};
-    if(st.d)done++;
-  }
-  if(!total)return '';
-  var pct=Math.round(done/total*100),full=done>=total;
-  var isToday=ckDate===today();
-  return '<div class="ck-rate'+(full?' full':'')+'">'
-    +'<div class="ck-rate-top"><span class="ck-rate-label">'+(isToday?'今日':'当日')+'打卡完成率</span>'
-    +'<span class="ck-rate-num">已完成 '+done+'/'+total+' 项</span></div>'
-    +'<div class="ck-rate-mid"><b class="ck-rate-pct">'+pct+'%</b>'
-    +'<div class="ck-rate-bar"><i style="width:'+pct+'%"></i></div></div>'
-    +'<div class="ck-rate-note">'+(full?'任务全部完成，继续保持！':'还有 '+(total-done)+' 项待完成')+'</div>'
-    +'</div>';
-}
 function ckShow(){
   var host=document.getElementById('ckList');
   if(!host||!currentUser)return;
@@ -962,7 +969,7 @@ function ckShow(){
   else if(ckSyncErr)syncHtml='<span class="ck-sync err" onclick="ckSyncPush()" title="点击立即重试">同步异常：'+escHtml(ckSyncErr)+'</span>';
   else if(hasCkPending())syncHtml='<span class="ck-sync">待同步…</span>'; // 已同步时不显示任何状态文字
   var maxD=ckAddDays(today(),7);
-  var html=''; /* 日期由下方日历选择：不显示日期标题/统计行；顶部仅保留「当日打卡完成率」卡片 */
+  var html=''; /* 日期由下方日历选择：不显示日期标题/统计行；当日完成率与完成项直接展示在日历格内 */
   if(!tasks.length){ // 全新账号：无任务，引导家长自行创建
     html+='<div class="es" style="padding:40px 16px">'+esBricks()+'<div class="et">'+(sessionRole==='parent'?'还没有打卡任务，点右上角「管理任务」创建':'家长还没有创建打卡任务哦')+'</div></div>';
     host.innerHTML=html;
@@ -971,8 +978,7 @@ function ckShow(){
     return;
   }
   var i;
-  html+=ckRateHtml(tasks,b)
-    +ckMotivate()
+  html+=ckMotivate()
     +ckBadgesHtml()
     +ckCalendarHtml()
     +ckBlindboxHtml();

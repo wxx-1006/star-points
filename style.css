@@ -529,40 +529,57 @@ body.kid-mode{padding-bottom:72px}
 .ck-b{border:0;border-radius:10px;padding:8px 13px;font:700 12px/1.3 var(--ff);background:#EAF2FA;color:#3C72A4;cursor:pointer;white-space:nowrap}
 .ck-b.p{background:#E8F5E4;color:#3E7D33}
 .ck-b:active{opacity:.75}
-.ck-prog{display:flex;align-items:center;gap:10px;margin:12px 16px 0}
-/* 当日打卡完成率卡片：完成数 / 任务总数 × 100% */
-.ck-rate{margin:12px 16px 0;background:var(--card);border:var(--bd);border-radius:var(--r-m);padding:12px 14px;box-shadow:var(--sh-card)}
-.ck-rate-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.ck-rate-label{font:600 12px/1.4 var(--ff);color:var(--ink2)}
-.ck-rate-num{font:600 11px/1.4 var(--ff);color:var(--ink2);font-variant-numeric:tabular-nums}
-.ck-rate-mid{display:flex;align-items:center;gap:12px;margin-top:6px}
-.ck-rate-pct{font:800 26px/1.1 var(--ff);color:var(--primary-deep);font-variant-numeric:tabular-nums;min-width:72px}
-.ck-rate-bar{flex:1;height:10px;border-radius:var(--r-full);background:var(--fill);overflow:hidden}
-.ck-rate-bar i{display:block;height:100%;border-radius:var(--r-full);background:linear-gradient(90deg,var(--primary),var(--primary-deep));transition:width .3s}
-.ck-rate-note{margin-top:6px;font:500 11px/1.5 var(--ff);color:var(--ink2)}
-.ck-rate.full{border-color:var(--primary);background:linear-gradient(160deg,var(--card) 55%,var(--primary-l))}
-.ck-motivate{margin:10px 16px 0;padding:8px 12px;border-radius:12px;background:rgba(255,205,90,.16);border:1px solid rgba(255,205,90,.42);color:var(--txt);font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ck-motivate b{color:var(--red-deep)}
-.ck-motivate-msg{font-weight:600;color:var(--dim)}
+/* 日历格：日期 + 当日完成率 + 完成项 + 迷你进度条（完成数/任务总数×100%） */
+.ck-cal-sec{margin-top:14px}
+.ck-cal-sec .ck-cal,.ck-cal-sec .ck-cal-h,.ck-cal-sec .ck-cal-note{margin-left:0;margin-right:0}
+.ck-motivate{margin:10px 16px 0;padding:8px 12px;border-radius:12px;background:var(--yellow-l);border:1px solid var(--line);color:var(--ink);font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ck-motivate b{color:var(--primary-deep)}
 .ck-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:2px 16px 0}
-.ck-cd{height:28px;display:flex;align-items:center;justify-content:center;font-size:11.5px;border-radius:8px;background:var(--card2);color:var(--dim);cursor:pointer;user-select:none}
-.ck-cd.on{background:linear-gradient(180deg,#5FC98A,#42A76C);color:#fff;font-weight:700;box-shadow:0 2px 6px rgba(66,167,108,.28)}
-.ck-cd.cur{box-shadow:inset 0 0 0 2px #E8763F}
-.ck-cd.on.cur{box-shadow:inset 0 0 0 2px #E8763F,0 2px 6px rgba(66,167,108,.28)}
-.ck-cd.empty{background:transparent;cursor:default}
-.ck-cal-toggle{font-size:12px;color:var(--accent-deep);font-weight:700;cursor:pointer;padding:2px 4px}
+.ck-cd{position:relative;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border-radius:11px;background:var(--fill);color:var(--ink2);cursor:pointer;user-select:none;border:1.5px solid transparent;overflow:hidden;transition:transform .12s,background .2s,box-shadow .2s;-webkit-tap-highlight-color:transparent}
+.ck-cd:active{transform:scale(.95)}
+.ck-cd-d{font:700 12.5px/1.25 var(--ff);font-variant-numeric:tabular-nums}
+.ck-cd-pct{font:800 11px/1.25 var(--ff);color:var(--primary-deep);font-variant-numeric:tabular-nums;margin-top:1px}
+.ck-cd-num{font:600 9px/1.25 var(--ff);color:var(--ink2);font-variant-numeric:tabular-nums}
+.ck-cd-bar{display:block;width:72%;height:3px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:3px}
+.ck-cd-bar i{display:block;height:100%;border-radius:99px;background:var(--primary)}
+.ck-cd-plan{font:600 9px/1.25 var(--ff);color:var(--ink3);margin-top:2px;white-space:nowrap}
+/* 无任务日：只有日期 */
+.ck-cd.free .ck-cd-d{color:var(--ink3)}
+/* 0%：有任务但一项未完成 */
+.ck-cd.none .ck-cd-pct{color:var(--ink3)}
+.ck-cd.none .ck-cd-num{color:var(--ink3)}
+.ck-cd.none .ck-cd-bar i{background:var(--ink3);opacity:.45}
+/* 部分完成：主色浅底 + 主色进度 */
+.ck-cd.part{background:var(--primary-l);border-color:var(--primary-l)}
+.ck-cd.part .ck-cd-d{color:var(--primary-deep)}
+.ck-cd.part .ck-cd-num{color:var(--primary-deep);opacity:.8}
+.ck-cd.part .ck-cd-bar{background:var(--card)}
+/* 全部完成：主色渐充实底，白字，进度满格 */
+.ck-cd.full{background:linear-gradient(160deg,var(--primary),var(--primary-deep));border-color:transparent;box-shadow:0 2px 7px rgba(0,0,0,.12)}
+.ck-cd.full .ck-cd-d,.ck-cd.full .ck-cd-pct,.ck-cd.full .ck-cd-num{color:var(--card)}
+.ck-cd.full .ck-cd-bar{background:rgba(255,255,255,.35)}
+.ck-cd.full .ck-cd-bar i{background:var(--card)}
+/* 未来计划日：仅显示共几项 */
+.ck-cd.futur{background:var(--fill);border:1.5px dashed var(--line)}
+.ck-cd.futur .ck-cd-d{color:var(--ink2)}
+/* 选中日期：外描边（不与填充冲突） */
+.ck-cd.cur{outline:2.5px solid var(--primary);outline-offset:1px}
+.ck-cd.full.cur{outline-color:var(--primary-deep)}
+.ck-cd.empty{background:transparent;cursor:default;outline:none}
+.ck-cal-note{display:flex;align-items:center;gap:6px;margin:7px 16px 0;font:500 10px/1.4 var(--ff);color:var(--ink3);flex-wrap:wrap}
+.ck-lg{display:inline-block;width:9px;height:9px;border-radius:3px;vertical-align:-1px;margin-right:2px}
+.ck-lg.part{background:var(--primary-l);border:1px solid var(--primary)}
+.ck-lg.full{background:linear-gradient(160deg,var(--primary),var(--primary-deep))}
+.ck-cal-toggle{font:700 12px/1.4 var(--ff);color:var(--primary-deep);cursor:pointer;padding:2px 4px;white-space:nowrap}
 .ck-cal-week{gap:5px}
-.ck-wd{text-align:center;font-size:11px;color:var(--dim);padding-bottom:2px}
+.ck-wd{text-align:center;font:600 11px/1.2 var(--ff);color:var(--ink2);padding-bottom:2px}
 .ck-cal-h{display:flex;align-items:center;justify-content:center;gap:16px;margin:6px 16px 5px}
-.ck-cal-h .ck-ym{font-size:13px;font-weight:700;color:var(--txt)}
-.ck-cal-h button{border:0;background:transparent;font-size:19px;line-height:1;color:var(--dim);padding:2px 10px;cursor:pointer}
-.ck-badge-note{font-size:11px;color:var(--dim);margin:6px 16px 0}
+.ck-cal-h .ck-ym{font-size:13px;font-weight:700;color:var(--ink)}
+.ck-cal-h button{border:0;background:transparent;font-size:19px;line-height:1;color:var(--ink2);padding:2px 10px;cursor:pointer}
+.ck-badge-note{font:500 11px/1.5 var(--ff);color:var(--ink2);margin:6px 16px 0}
 .ck-badges{display:flex;gap:6px;margin:10px 16px 0;flex-wrap:wrap}
-.ck-badge{width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:var(--card2);font-size:15px;filter:grayscale(1);opacity:.45}
-.ck-badge.on{filter:none;opacity:1;background:rgba(255,205,90,.22);border:1px solid rgba(255,205,90,.5)}
-.ck-bar{flex:1;height:9px;border-radius:99px;background:#F0EADF;overflow:hidden}
-.ck-bar i{display:block;height:100%;border-radius:99px;background:#7FC26E;transition:width .3s}
-.ck-pct{font:800 13px/1 var(--ff);color:#5B8A4E;min-width:40px;text-align:right}
+.ck-badge{width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:var(--fill);font-size:15px;filter:grayscale(1);opacity:.45}
+.ck-badge.on{filter:none;opacity:1;background:var(--yellow-l);border:1px solid var(--yellow)}
 /* 打卡任务配置（家长端） */
 #mCkCfg .ml-body{max-height:70vh;overflow:auto}
 .ck-cfg-add{width:100%;border:1.5px dashed var(--line);background:var(--card);border-radius:10px;padding:9px 0;font:700 12.5px/1.3 var(--ff);color:var(--ink2);cursor:pointer;margin-bottom:10px}
