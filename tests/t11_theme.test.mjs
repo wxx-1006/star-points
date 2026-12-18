@@ -116,6 +116,46 @@ test('可读性：关键文字/按钮配色通过 WCAG AA 4.5:1', () => {
   }
 });
 
+test('打卡状态与选中态底色强化：未打卡浅红 / 部分完成浅蓝 / 按钮三态 / 选中实底', () => {
+  const css = cssOf();
+  const rule = (sel) => {
+    let i = css.indexOf(sel + '{');
+    if (i < 0) i = css.indexOf(sel + ',');
+    assert.ok(i >= 0, '缺少规则 ' + sel);
+    const b = css.indexOf('{', i);
+    return css.slice(b, css.indexOf('}', b));
+  };
+  const bg = (sel) => (rule(sel).match(/background:([^;}]+)/) || [])[1];
+  // 1) 日历格：未打卡(0%) 与部分完成都不再使用几乎与页面同色的最浅底
+  assert.equal(bg('.ck-cd.none'), 'var(--danger-mid)', '未打卡格用强化浅红底');
+  assert.equal(bg('.ck-cd.part'), 'var(--primary-mid)', '部分完成格用强化浅蓝底');
+  assert.equal(bg('.ck-cd.full'), 'var(--primary)', '全部完成格主色实底');
+  // 2) 任务操作按钮：蓝 / 绿 / 红三种状态各用强化浅底
+  assert.equal(bg('.ck-b'), 'var(--primary-mid)', '孩子打卡按钮强化蓝底');
+  assert.equal(bg('.ck-b.p'), 'var(--success-mid)', '确认/补卡按钮强化绿底');
+  assert.equal(bg('.ck-b.d'), 'var(--danger-mid)', '删除按钮强化红底');
+  // 3) 选中态按钮：主要筛选/分段用主色实底白字，浅底选中项统一换强化浅底
+  for (const sel of ['.ftb.on', '.qz-chip.on', '.qz-wrongbtn.on']) {
+    assert.equal(bg(sel), 'var(--primary)', sel + ' 选中用主色实底');
+  }
+  assert.ok(css.includes('#segUp.on{background:var(--success);color:var(--on-primary)'), '加分选中绿实底白字');
+  assert.ok(css.includes('#segDown.on{background:var(--danger);color:var(--on-primary)'), '扣分选中红实底白字');
+  assert.ok(css.includes('.ti.on{color:var(--primary);background:var(--primary-mid)'), '底部页签选中加浅蓝底');
+  assert.equal(bg('.bank-row.on'), 'var(--primary-mid)', '题库选中换强化浅底');
+  assert.equal(bg('.fx-vis-row.on'), 'var(--primary-mid)', '专注可见项选中换强化浅底');
+  assert.equal(bg('.ck-day.on'), 'var(--primary)', '星期选中用主色实底');
+  // 强化浅底上的文字仍保持足够对比（deep 文字 vs mid 底）
+  const pairs = [
+    ['主色深字 on 强化蓝底', '#164896', '#C8DDF9', 4.5],
+    ['成功深字 on 强化绿底', '#0D5C3A', '#B7E3CC', 4.5],
+    ['危险深字 on 强化红底', '#9C2A26', '#F6C7C4', 4.5],
+  ];
+  for (const [name, fg, b, min] of pairs) {
+    const r = contrast(fg, b);
+    assert.ok(r >= min, name + ' 对比度 ' + r.toFixed(2) + ' 应 ≥ ' + min);
+  }
+});
+
 test('页面与交互基本可用：标签栏/主按钮仍正常，manifest 与状态栏跟随新底色', async () => {
   const w = await loadIndex();
   assert.ok(w.document.querySelector('.tb'), '底部导航存在');
