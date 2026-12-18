@@ -4,8 +4,8 @@
   "description": "儿童积分管理系统",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#FAF1DF",
-  "theme_color": "#FAF1DF",
+  "background_color": "#EEF3F5",
+  "theme_color": "#EEF3F5",
   "orientation": "portrait",
   "icons": [
     {

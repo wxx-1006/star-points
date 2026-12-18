@@ -19,48 +19,6 @@ var loginRole='parent'; // 登录页当前选中角色（'parent' | 'kid'）
 var pendingLogin=null;  // PIN 验证期间挂起的家长身份 {phone,name}
 var syncStatus='off'; // off(未配置/灰) | loading(黄) | synced(绿) | error(红)
 var syncErr='';       // 最近一次同步失败提示，显示在设置页「云端同步」状态行
-/* ===== 皮肤系统：4 套偏男生冷调/活力主题（松石青 / 橘子汽水 / 深海蓝 / 超能撞色），偏好按设备存本机（sp_theme），默认「松石青」 ===== */
-var THEME_KEY='sp_theme';
-var THEMES=[
-  {id:'mint',name:'松石青',desc:'冷色 · 清爽',meta:'#C9EAE5',sw:['#0E8F7A','#F0B429','#3C8FD6'],pv:{bg:'#C9EAE5',bg2:'#EAF5F3',card:'#FFFFFF',soft:'#CDE9E2'}},
-  {id:'soda',name:'橘子汽水',desc:'活力 · 橙蓝',meta:'#FFE08A',sw:['#FF6A1A','#FFD02E','#1E88E5'],pv:{bg:'#FFE08A',bg2:'#FFF4CC',card:'#FFFFFF',soft:'#FFD8A8'}},
-  {id:'ocean',name:'深海蓝',desc:'冷色 · 蓝青',meta:'#B9D9FF',sw:['#1F6BFF','#00B8D9','#FFC531'],pv:{bg:'#B9D9FF',bg2:'#E8F2FF',card:'#FFFFFF',soft:'#C6DFFF'}},
-  {id:'candy',name:'超能撞色',desc:'多巴胺 · 蓝橙',meta:'#8FE0FF',sw:['#1E6BFF','#FFD93D','#FF7A1A'],pv:{bg:'#8FE0FF',mid:'#A8F0D0',bg2:'#FFEA6B',card:'#FFFFFF',soft:'#BFE8FF'}}
-];
-function themeById(id){for(var i=0;i<THEMES.length;i++)if(THEMES[i].id===id)return THEMES[i];return null}
-function curTheme(){var a=document.documentElement.getAttribute('data-theme');return themeById(a)?a:'mint'}
-function applyTheme(id,save){
-  var t=themeById(id)||THEMES[0];
-  document.documentElement.setAttribute('data-theme',t.id);
-  if(save){try{localStorage.setItem(THEME_KEY,t.id)}catch(e){}}
-  var m=document.querySelector('meta[name="theme-color"]');
-  if(m)m.setAttribute('content',t.meta);
-}
-function renderThemeList(){
-  var box=document.getElementById('themeList');
-  if(!box)return;
-  var cur=curTheme(),h='<div class="th-grid">';
-  for(var i=0;i<THEMES.length;i++){
-    var t=THEMES[i],on=t.id===cur,pv=t.pv||{bg:t.meta,bg2:t.meta,card:'#FFFFFF',soft:t.meta};
-    h+='<button type="button" class="th-card'+(on?' on':'')+'" aria-pressed="'+(on?'true':'false')+'" onclick="pickTheme(\''+t.id+'\')">'
-      +'<span class="th-prev" style="background:linear-gradient(165deg,'+pv.bg+' 0%,'+(pv.mid||pv.bg2)+' 52%,'+pv.bg2+' 100%)">'
-      +'<span class="th-prev-card" style="background:'+(pv.card||'#FFFFFF')+'">'
-      +'<span class="th-prev-bar" style="background:'+t.sw[0]+'"></span>'
-      +'<span class="th-prev-line" style="background:'+pv.soft+'"></span>'
-      +'<span class="th-prev-line short" style="background:'+pv.soft+'"></span>'
-      +'<span class="th-prev-dots"><i style="background:'+t.sw[0]+'"></i><i style="background:'+t.sw[1]+'"></i><i style="background:'+t.sw[2]+'"></i></span>'
-      +'</span></span>'
-      +'<span class="th-meta"><span class="th-name">'+escHtml(t.name)+'</span><span class="th-check" aria-hidden="true"></span></span>'
-      +'<span class="th-sub">'+escHtml(t.desc)+'</span>'
-      +'</button>';
-  }
-  h+='</div>';
-  box.innerHTML=h;
-}
-function openThemeSheet(){renderThemeList();var el=document.getElementById('mTheme');if(el)el.classList.add('show')}
-function closeThemeSheet(){var el=document.getElementById('mTheme');if(el)el.classList.remove('show')}
-function pickTheme(id){applyTheme(id,true);renderThemeList()}
-try{applyTheme(curTheme(),false)}catch(e){}
 function getSyncToken(){try{return localStorage.getItem(TOKEN_KEY)||''}catch(e){return ''}}
 function getUsers(){try{var r=localStorage.getItem(USER_KEY);if(r)return JSON.parse(r)}catch(e){}return[]}
 function saveUsers(u){try{localStorage.setItem(USER_KEY,JSON.stringify(u))}catch(e){}}

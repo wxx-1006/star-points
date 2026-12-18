@@ -1,84 +1,131 @@
-/* 皮肤系统：4 套偏男生冷调/活力主题（松石青 / 橘子汽水 / 深海蓝 / 超能撞色）+ 本机记忆 */
+/* 单一统一主题「曜石蓝」：男孩向冷调护眼设计系统（无皮肤切换、无粉嫩配色、按钮状态分色） */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadIndex, INDEX_PATH } from './lib.mjs';
 
-test('默认皮肤为松石青，共 4 套（冷色三套 + 撞色一套）并写入本机记忆', async () => {
+const cssOf = () => readFileSync(INDEX_PATH.replace('index.html', 'style.css'), 'utf8');
+const htmlOf = () => readFileSync(INDEX_PATH, 'utf8');
+const coreOf = () => readFileSync(INDEX_PATH.replace('index.html', 'core.js'), 'utf8');
+
+function lum(hex) {
+  const v = hex.replace('#', '');
+  const c = [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function contrast(a, b) {
+  const l1 = lum(a), l2 = lum(b);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+test('移除全部旧皮肤：无皮肤按钮/弹窗、无 data-theme、无 localStorage 皮肤偏好', async () => {
   const w = await loadIndex();
-  assert.equal(w.document.documentElement.getAttribute('data-theme'), 'mint', '默认松石青');
-  assert.equal(w.THEMES.length, 4);
-  assert.deepEqual(Array.from(w.THEMES, (t) => t.id).join(','), 'mint,soda,ocean,candy', '松石青/橘子汽水/深海蓝/超能撞色');
-  w.openThemeSheet();
-  const box = w.document.getElementById('themeList');
-  assert.ok(box.innerHTML.includes('松石青') && box.innerHTML.includes('橘子汽水') && box.innerHTML.includes('深海蓝') && box.innerHTML.includes('超能撞色'));
-  assert.ok(w.document.getElementById('mTheme').classList.contains('show'));
-  w.pickTheme('soda');
-  assert.equal(w.document.documentElement.getAttribute('data-theme'), 'soda');
-  assert.equal(w.localStorage.getItem('sp_theme'), 'soda');
-  const meta = w.document.querySelector('meta[name="theme-color"]');
-  assert.equal(meta.getAttribute('content'), '#FFE08A', '状态栏颜色跟随皮肤');
-  w.pickTheme('ocean');
-  assert.equal(w.document.documentElement.getAttribute('data-theme'), 'ocean');
-  assert.equal(w.document.querySelector('meta[name="theme-color"]').getAttribute('content'), '#B9D9FF');
-  w.pickTheme('candy');
-  assert.equal(w.document.documentElement.getAttribute('data-theme'), 'candy');
-  assert.equal(w.document.querySelector('meta[name="theme-color"]').getAttribute('content'), '#8FE0FF', '状态栏颜色跟随皮肤');
-  w.pickTheme('not-exist');
-  assert.equal(w.document.documentElement.getAttribute('data-theme'), 'mint', '非法值回退默认');
+  assert.equal(w.document.documentElement.getAttribute('data-theme'), null, '不再挂 data-theme');
+  assert.equal(w.document.getElementById('themeBtn'), null, '皮肤按钮已移除');
+  assert.equal(w.document.getElementById('mTheme'), null, '皮肤弹窗已移除');
+  const html = htmlOf();
+  const js = coreOf();
+  assert.ok(!/themeBtn|mTheme|themeList|openThemeSheet/.test(html), 'HTML 无皮肤入口残留');
+  assert.ok(!/THEMES|applyTheme|curTheme|renderThemeList|sp_theme/.test(js), '核心脚本无皮肤系统残留');
+  const css = cssOf();
+  assert.ok(!/data-theme=/.test(css), '样式表不再包含旧主题分支');
+  for (const old of ['松石青', '橘子汽水', '深海蓝', '超能撞色', '薄荷奶青', '莓果气泡', '彩虹糖', '暗夜极光']) {
+    assert.ok(!html.includes(old) && !js.includes(old), '旧主题名已清除：' + old);
+  }
+  assert.ok(!/linear-gradient\(155deg,\s*#8FE0FF|#FF3D8B|#FFD6EA|#FFB8DD/.test(css), '粉嫩/荧光旧配色已清除');
 });
 
-test('已下线的旧皮肤（lavender/peach/cream/berry）自动回退默认松石青', async () => {
-  const w = await loadIndex();
-  for (const old of ['lavender', 'peach', 'cream', 'berry']) {
-    w.applyTheme(old, false);
-    assert.equal(w.document.documentElement.getAttribute('data-theme'), 'mint', old + ' 应回退 mint');
+test('设计 token：冷调低眩光底 + 深石板墨字 + 品牌蓝/活力橙 + 语义色', () => {
+  const css = cssOf();
+  const root = css.slice(css.indexOf(':root{'), css.indexOf('body{font:var(--f-body)'));
+  for (const kv of [
+    '--bg:#EEF3F5', '--card:#FFFFFF', '--ink:#1C2A33', '--ink2:#3F4F59', '--ink3:#5F717C',
+    '--primary:#1F5FBF', '--primary-hover:#184F9F', '--primary-active:#123D7C', '--primary-disabled:#A9BCD5',
+    '--accent:#D96B1F', '--accent-deep:#9E4509', '--accent-l:#FCEDE0',
+    '--success:#187A50', '--warn:#B07414', '--danger:#C23B36', '--info:#0F7C8A',
+    '--r-s:8px', '--r-m:12px', '--r-l:16px'
+  ]) {
+    assert.ok(root.includes(kv), 'root 缺少 token：' + kv);
+  }
+  assert.ok(root.includes('--on-primary:#FFFFFF'), '主色实底白字');
+  assert.ok(!root.includes('--primary:#FF') && !root.includes('#ff'), '主色不使用荧光亮色');
+});
+
+test('按钮状态分色：默认/悬停/按下/禁用颜色各不相同，语义按钮同样有状态色', () => {
+  const css = cssOf();
+  const rule = (sel) => {
+    let i = css.indexOf(sel + '{');
+    if (i < 0) i = css.indexOf(sel + ',');
+    assert.ok(i >= 0, '缺少规则 ' + sel);
+    const b = css.indexOf('{', i);
+    return css.slice(b, css.indexOf('}', b));
+  };
+  const bg = (sel) => (rule(sel).match(/background:([^;}]+)/) || [])[1];
+  const states = [bg('.cta'), bg('.cta:hover'), bg('.cta:active'), bg('.cta:disabled')];
+  assert.equal(new Set(states).size, 4, '主按钮四态四个颜色');
+  assert.equal(states[0], 'var(--primary)');
+  assert.equal(states[1], 'var(--primary-hover)');
+  assert.equal(states[2], 'var(--primary-active)');
+  assert.equal(states[3], 'var(--primary-disabled)');
+  assert.notEqual(bg('.cta2'), bg('.cta2:hover'), '次按钮默认与悬停不同色');
+  assert.notEqual(bg('.cta2:hover'), bg('.cta2:active'), '次按钮悬停与按下不同色');
+  assert.notEqual(bg('.bn-p'), bg('.bn-p:hover'), '确认按钮悬停变色');
+  assert.notEqual(bg('.bn-p:hover'), bg('.bn-p:active'), '确认按钮按下变色');
+  assert.notEqual(bg('.bn-dg'), bg('.bn-dg:hover'), '危险按钮悬停变色');
+  assert.notEqual(bg('.bn-dg:hover'), bg('.bn-dg:active'), '危险按钮按下变色');
+  assert.ok(css.includes('button:focus-visible') && css.includes('outline:3px solid var(--focus-ring)'), '键盘焦点有可见外环');
+  assert.ok(css.includes('.cta:disabled') && css.includes('cursor:not-allowed'), '禁用态有非点击光标');
+});
+
+test('护眼与低刺激：平涂卡片、无持续动画、无霓虹发光、尊重减少动态偏好', () => {
+  const css = cssOf();
+  const rule = (sel) => {
+    let i = css.indexOf(sel + '{');
+    if (i < 0) i = css.indexOf(sel + ',');
+    assert.ok(i >= 0, '缺少规则 ' + sel);
+    const b = css.indexOf('{', i);
+    return css.slice(b, css.indexOf('}', b));
+  };
+  assert.ok(rule('.pc').includes('background:var(--card)'), '总积分卡为平涂白卡，不用彩色渐变');
+  assert.ok(rule('.ck-cd.full').includes('background:var(--primary)'), '满勤格平涂主色，不用渐变高光');
+  assert.ok(rule('.pc-brick').includes('display:none'), '去掉卡通积木装饰');
+  assert.ok(rule('.fbrick').includes('display:none'), '登录页去掉漂浮积木');
+  assert.ok(rule('.login-logo').includes('animation:none'), '登录 logo 不再无限弹跳');
+  assert.ok(!/animation:[^;}]*infinite/.test(css), '没有任何无限循环动画');
+  assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'), '尊重系统「减少动态效果」');
+  assert.ok(!/box-shadow:[^;}]*\d{2,}px\s+\d{2,}px/.test(css.slice(css.indexOf(':root{'), css.indexOf('body{'))), 'shadows 不超过柔和范围（无大范围发光）');
+  assert.ok(!/text-shadow/.test(css), '不使用文字发光');
+});
+
+test('可读性：关键文字/按钮配色通过 WCAG AA 4.5:1', () => {
+  const pairs = [
+    ['正文 on 页面底', '#1C2A33', '#EEF3F5', 7],
+    ['正文 on 卡片', '#1C2A33', '#FFFFFF', 7],
+    ['次要文字 on 卡片', '#3F4F59', '#FFFFFF', 4.5],
+    ['弱化文字 on 卡片', '#5F717C', '#FFFFFF', 4.5],
+    ['主按钮白字 on 品牌蓝', '#FFFFFF', '#1F5FBF', 4.5],
+    ['主色深字 on 主色浅底', '#164896', '#E4EEFB', 4.5],
+    ['次按钮深字 on 活力橙浅底', '#9E4509', '#FCEDE0', 4.5],
+    ['成功按钮白字', '#FFFFFF', '#187A50', 4.5],
+    ['危险按钮白字', '#FFFFFF', '#C23B36', 4.5],
+    ['警告深字 on 警告浅底', '#7A4E0A', '#FBF0DA', 4.5],
+  ];
+  for (const [name, fg, bg, min] of pairs) {
+    const r = contrast(fg, bg);
+    assert.ok(r >= min, name + ' 对比度 ' + r.toFixed(2) + ' 应 ≥ ' + min);
   }
 });
 
-test('重新加载后沿用本机保存的皮肤', async () => {
+test('页面与交互基本可用：标签栏/主按钮仍正常，manifest 与状态栏跟随新底色', async () => {
   const w = await loadIndex();
-  w.localStorage.setItem('sp_theme', 'ocean');
-  w.applyTheme(w.localStorage.getItem('sp_theme'), false);
-  assert.equal(w.document.documentElement.getAttribute('data-theme'), 'ocean');
-});
-
-test('样式表带版本号（破 Pages 缓存，否则换肤选择器不生效）', async () => {
-  const html = readFileSync(INDEX_PATH, 'utf8');
-  assert.match(html, /<link rel="stylesheet" href="style\.css\?v=\d+\.\d+\.\d+">/, 'style.css 必须带 ?v= 版本号');
-  assert.match(html, /id="themeBtn"[^>]*>\s*<svg/, '皮肤入口应为图标按钮');
-  assert.ok(html.includes('th-head') && html.includes('选择皮肤'));
-});
-
-test('皮肤面板渲染 4 张预览卡与选中标记', async () => {
-  const w = await loadIndex();
-  w.openThemeSheet();
-  const box = w.document.getElementById('themeList');
-  assert.ok(box.querySelectorAll('.th-card').length === 4, '4 张皮肤预览卡');
-  assert.ok(box.innerHTML.includes('th-prev') && box.innerHTML.includes('th-prev-card'), '预览缩略图');
-  assert.ok(box.querySelector('.th-card.on'), '当前皮肤高亮');
-  w.pickTheme('soda');
-  assert.ok(box.querySelector('.th-card.on').getAttribute('onclick').includes('soda'));
-});
-
-test('整体配色偏男生：四套主题均无粉紫，主色为青/橙/蓝/蓝橙撞色', async () => {
-  const w = await loadIndex();
-  const css = readFileSync(INDEX_PATH.replace('index.html', 'style.css'), 'utf8');
-  assert.equal(w.THEMES.map((t) => t.id).join(','), 'mint,soda,ocean,candy');
-  assert.ok(!w.THEMES.some((t) => /粉|紫|莓|桃|彩虹糖/.test(t.name + t.desc)), '主题名称与描述不含粉嫩词');
-  const pink = /#FF4D8D|#FF3D8B|#E86B86|#FFD6EA|#FFF0F7|#FFB8DD|#FF3D73/;
-  assert.ok(!pink.test(css), '样式表已清除粉紫/玫红配色');
-  /* 四套主题的主色 */
-  const primaries = { mint: '#0E8F7A', soda: '#FF6A1A', ocean: '#1F6BFF', candy: '#1E6BFF' };
-  for (const [id, hex] of Object.entries(primaries)) {
-    const block = css.slice(css.indexOf('html[data-theme="' + id + '"]{'), css.indexOf('html[data-theme="' + id + '"] body'));
-    assert.ok(block.includes('--primary:' + hex), id + ' 主色应为 ' + hex);
-  }
-  /* 超能撞色：蓝/青/绿/黄/橙多色同屏，按钮蓝→青、次按钮黄→橙、积分卡蓝青绿 */
-  const candy = css.slice(css.indexOf('html[data-theme="candy"]{'), css.indexOf('html[data-theme="candy"] .header'));
-  assert.ok(candy.includes('--blue:#00A8E8') && candy.includes('--green:#18C97A') && candy.includes('--yellow:#FFD93D') && candy.includes('--red:#FF4D4D'), '多色撞色齐全');
-  assert.ok(css.includes('html[data-theme="candy"] .cta{background:linear-gradient(135deg,#1E6BFF 0%,#00B8D9 100%)'), '主按钮蓝→青');
-  assert.ok(css.includes('html[data-theme="candy"] .pc{background:linear-gradient(135deg,#1E6BFF'), '总积分卡蓝→青→绿');
-  const html = readFileSync(INDEX_PATH, 'utf8');
-  assert.ok(html.includes("'ocean':1") && html.includes("'candy':1") && !html.includes("'berry':1"), '首屏脚本同步');
+  assert.ok(w.document.querySelector('.tb'), '底部导航存在');
+  assert.ok(w.document.querySelector('.cta'), '主按钮存在');
+  const html = htmlOf();
+  assert.ok(html.includes('<meta name="theme-color" content="#EEF3F5">'), '状态栏底色同步');
+  assert.ok(html.includes('%231F5FBF'), '站点图标同步品牌蓝');
+  const manifest = readFileSync(INDEX_PATH.replace('index.html', 'manifest.json'), 'utf8');
+  assert.ok(manifest.includes('"theme_color": "#EEF3F5"') && manifest.includes('"background_color": "#EEF3F5"'), 'manifest 配色同步');
+  const css = cssOf();
+  assert.ok(css.includes('.ti.on .t-ico::before{content:none}'), '去掉页签红点卡通装饰');
+  assert.ok(css.includes('box-shadow:inset 0 2px 0 var(--primary)'), '页签选中改为顶部指示条');
 });
