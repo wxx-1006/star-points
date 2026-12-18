@@ -643,29 +643,38 @@ html[data-theme="berry"]{
   --sh-card:0 2px 4px rgba(190,50,120,.05),0 6px 18px rgba(190,50,120,.08);
   --sh-cta:0 6px 16px rgba(255,77,141,.32);
 }
-html[data-theme="blueberry"]{
-  --bg:#E3F0FF;--card:#FFFFFF;--ink:#13234B;--ink2:#54678F;--ink3:#93A6C7;--line:#D3E3FA;--fill:#EDF5FF;--overlay:rgba(15,35,80,.42);
-  --red:#FF5A73;--red-deep:#C92A48;--red-l:#FFE3E8;
-  --yellow:#FFD93D;--yel-deep:#8A5C00;--yellow-l:#FFF6CC;
-  --blue:#2B5BFF;--blue-deep:#123FCC;--blue-l:#DCE8FF;
-  --green:#12C79A;--grn-deep:#0A7A62;--green-l:#D6F8EF;
-  --primary:#2B5BFF;--primary-deep:#123FCC;--primary-l:#DCE8FF;
-  --sh-card:0 2px 4px rgba(20,55,140,.05),0 8px 20px rgba(20,55,140,.09);
-  --sh-cta:0 8px 18px rgba(43,91,255,.34);
+html[data-theme="candy"]{
+  --bg:#FFF3C4;--card:#FFFFFF;--ink:#3A2140;--ink2:#7A5A80;--ink3:#B79FBD;--line:#FBE3EF;--fill:#FFF0F8;--overlay:rgba(60,25,60,.42);
+  --red:#FF4D5E;--red-deep:#D4243A;--red-l:#FFE2E6;
+  --yellow:#FFD93D;--yel-deep:#8A6100;--yellow-l:#FFF7CC;
+  --blue:#39B6FF;--blue-deep:#0E75C4;--blue-l:#DFF3FF;
+  --green:#22D6A5;--grn-deep:#0A8064;--green-l:#D9FAF1;
+  --primary:#FF3D8B;--primary-deep:#C91964;--primary-l:#FFE0EE;
+  --sh-card:0 2px 4px rgba(200,60,120,.06),0 8px 20px rgba(200,60,120,.10);
+  --sh-cta:0 8px 18px rgba(255,61,139,.36);
 }
 html[data-theme="mint"] body{background:linear-gradient(180deg,#E7F6EF 0%,#F3FAF7 260px,#F3FAF7 100%) fixed}
 html[data-theme="soda"] body{background:linear-gradient(180deg,#FFE9A8 0%,#FFF7DD 280px,#FFF7DD 100%) fixed}
 html[data-theme="berry"] body{background:linear-gradient(180deg,#FFD6EA 0%,#FFF0F7 280px,#FFF0F7 100%) fixed}
-html[data-theme="blueberry"] body{background:linear-gradient(180deg,#B9DBFF 0%,#E3F0FF 280px,#E3F0FF 100%) fixed}
-html[data-theme="mint"] .header,html[data-theme="soda"] .header,html[data-theme="berry"] .header,html[data-theme="blueberry"] .header{background:transparent}
-html[data-theme="mint"] .header.scrolled,html[data-theme="soda"] .header.scrolled,html[data-theme="berry"] .header.scrolled,html[data-theme="blueberry"] .header.scrolled{background:var(--card)}
-/* 电光蓝莓：高饱和蓝黄撞色，总积分卡蓝→柠檬黄渐变，主按钮投影加强 */
-html[data-theme="blueberry"] .pc{background:linear-gradient(140deg,#FFFFFF 34%,#CFE2FF 68%,#FFE97A 100%)}
-html[data-theme="blueberry"] .cta2{background:var(--yellow);color:#5A3D00}
+html[data-theme="candy"] body{background:linear-gradient(155deg,#FFE66E 0%,#FFB8DD 32%,#C3B6FF 64%,#9EE9FF 100%) fixed}
+html[data-theme="mint"] .header,html[data-theme="soda"] .header,html[data-theme="berry"] .header,html[data-theme="candy"] .header{background:transparent}
+html[data-theme="mint"] .header.scrolled,html[data-theme="soda"] .header.scrolled,html[data-theme="berry"] .header.scrolled,html[data-theme="candy"] .header.scrolled{background:var(--card)}
+/* 彩虹糖：多巴胺撞色——黄/粉/紫/青渐变底，主按钮玫红→橙，次按钮柠檬黄→橙，总积分卡玫红→橙→柠檬黄 */
+html[data-theme="candy"] .cta{background:linear-gradient(135deg,#FF3D8B 0%,#FF7A3D 100%);color:#fff;box-shadow:var(--sh-cta)}
+html[data-theme="candy"] .cta2{background:linear-gradient(135deg,#FFE14D 0%,#FFB13D 100%);color:#5A3D00}
+html[data-theme="candy"] .pc{background:linear-gradient(135deg,#FF4F9A 0%,#FF8A5B 48%,#FFD93D 100%);border-color:transparent}
+html[data-theme="candy"] .pc .lb,html[data-theme="candy"] .pc .td{color:rgba(255,255,255,.9)}
+html[data-theme="candy"] .pc .pts{color:#fff;text-shadow:0 2px 12px rgba(170,30,90,.28)}
+html[data-theme="candy"] .pc .td .up,html[data-theme="candy"] .pc .td .down{color:#fff}
+html[data-theme="candy"] .pc-brick{background:rgba(255,255,255,.3)}
+html[data-theme="candy"] .pc-brick .studi{background:#fff}
+html[data-theme="candy"] .ck-cd.full{background:linear-gradient(150deg,#FF3D8B 0%,#FF8A3D 100%)}
+html[data-theme="candy"] .ck-lg.full{background:linear-gradient(150deg,#FF3D8B 0%,#FF8A3D 100%)}
+html[data-theme="candy"] .ck-cd.full .ck-cd-bar{background:rgba(255,255,255,.4)}
 /* 多巴胺皮肤：总积分卡和主行动按钮给足饱和撞色，活泼但不刺眼 */
 html[data-theme="soda"] .pc{background:linear-gradient(150deg,#FFFFFF 40%,#FFE3D0 78%,#FFD5B8 100%)}
 html[data-theme="berry"] .pc{background:linear-gradient(150deg,#FFFFFF 40%,#FFD9E8 78%,#FFC7E0 100%)}
-html[data-theme="soda"] .cta,html[data-theme="berry"] .cta,html[data-theme="blueberry"] .cta{box-shadow:var(--sh-cta)}
+html[data-theme="soda"] .cta,html[data-theme="berry"] .cta,html[data-theme="candy"] .cta{box-shadow:var(--sh-cta)}
 
 /* 顶栏左侧皮肤入口：白色圆形图标按钮，图标颜色跟随当前主题主色 */
 .theme-btn{position:absolute;top:8px;left:16px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;background:var(--card);border:var(--bd);border-radius:var(--r-full);color:var(--primary);cursor:pointer;box-shadow:var(--sh-card);transition:transform .15s,box-shadow .15s;z-index:50;-webkit-tap-highlight-color:transparent}

@@ -19,13 +19,13 @@ var loginRole='parent'; // 登录页当前选中角色（'parent' | 'kid'）
 var pendingLogin=null;  // PIN 验证期间挂起的家长身份 {phone,name}
 var syncStatus='off'; // off(未配置/灰) | loading(黄) | synced(绿) | error(红)
 var syncErr='';       // 最近一次同步失败提示，显示在设置页「云端同步」状态行
-/* ===== 皮肤系统：1 套淡色（薄荷奶青）+ 3 套多巴胺（橘子汽水 / 莓果气泡 / 电光蓝莓），偏好按设备存本机（sp_theme），默认「薄荷奶青」 ===== */
+/* ===== 皮肤系统：1 套淡色（薄荷奶青）+ 3 套多巴胺（橘子汽水 / 莓果气泡 / 彩虹糖），偏好按设备存本机（sp_theme），默认「薄荷奶青」 ===== */
 var THEME_KEY='sp_theme';
 var THEMES=[
   {id:'mint',name:'薄荷奶青',desc:'淡色 · 清爽',meta:'#E7F6EF',sw:['#2FA98B','#F2BA5C','#5FA8D3'],pv:{bg:'#E7F6EF',bg2:'#F3FAF7',card:'#FFFFFF',soft:'#D8EEE5'}},
   {id:'soda',name:'橘子汽水',desc:'多巴胺 · 橙黄',meta:'#FFE9A8',sw:['#FF6B2C','#FFC53D','#3E9EF7'],pv:{bg:'#FFE9A8',bg2:'#FFF7DD',card:'#FFFFFF',soft:'#FFDDB0'}},
   {id:'berry',name:'莓果气泡',desc:'多巴胺 · 粉紫',meta:'#FFD6EA',sw:['#FF4D8D','#FFC53D','#6C7BFF'],pv:{bg:'#FFD6EA',bg2:'#FFF0F7',card:'#FFFFFF',soft:'#FFCCE2'}},
-  {id:'blueberry',name:'电光蓝莓',desc:'多巴胺 · 蓝黄',meta:'#B9DBFF',sw:['#2B5BFF','#FFD93D','#FF5A73'],pv:{bg:'#B9DBFF',bg2:'#E3F0FF',card:'#FFFFFF',soft:'#C9E0FF'}}
+  {id:'candy',name:'彩虹糖',desc:'多巴胺 · 撞色',meta:'#FFE66E',sw:['#FF3D8B','#FFD93D','#39B6FF'],pv:{bg:'#FFE66E',mid:'#FFB8DD',bg2:'#9EE9FF',card:'#FFFFFF',soft:'#FFD1E8'}}
 ];
 function themeById(id){for(var i=0;i<THEMES.length;i++)if(THEMES[i].id===id)return THEMES[i];return null}
 function curTheme(){var a=document.documentElement.getAttribute('data-theme');return themeById(a)?a:'mint'}
@@ -43,7 +43,7 @@ function renderThemeList(){
   for(var i=0;i<THEMES.length;i++){
     var t=THEMES[i],on=t.id===cur,pv=t.pv||{bg:t.meta,bg2:t.meta,card:'#FFFFFF',soft:t.meta};
     h+='<button type="button" class="th-card'+(on?' on':'')+'" aria-pressed="'+(on?'true':'false')+'" onclick="pickTheme(\''+t.id+'\')">'
-      +'<span class="th-prev" style="background:linear-gradient(165deg,'+pv.bg+' 0%,'+pv.bg2+' 100%)">'
+      +'<span class="th-prev" style="background:linear-gradient(165deg,'+pv.bg+' 0%,'+(pv.mid||pv.bg2)+' 52%,'+pv.bg2+' 100%)">'
       +'<span class="th-prev-card" style="background:'+(pv.card||'#FFFFFF')+'">'
       +'<span class="th-prev-bar" style="background:'+t.sw[0]+'"></span>'
       +'<span class="th-prev-line" style="background:'+pv.soft+'"></span>'

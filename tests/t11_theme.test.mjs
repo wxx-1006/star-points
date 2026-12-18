@@ -1,4 +1,4 @@
-/* 皮肤系统：1 套淡色（薄荷奶青）+ 3 套多巴胺色系（橘子汽水 / 莓果气泡 / 电光蓝莓）+ 本机记忆 */
+/* 皮肤系统：1 套淡色（薄荷奶青）+ 3 套多巴胺色系（橘子汽水 / 莓果气泡 / 彩虹糖）+ 本机记忆 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,10 +8,10 @@ test('默认皮肤为薄荷奶青，共 4 套（1 淡色 + 3 多巴胺）并写�
   const w = await loadIndex();
   assert.equal(w.document.documentElement.getAttribute('data-theme'), 'mint', '默认薄荷奶青');
   assert.equal(w.THEMES.length, 4);
-  assert.deepEqual(Array.from(w.THEMES, (t) => t.id).join(','), 'mint,soda,berry,blueberry', '淡色仅保留薄荷，另三套为多巴胺');
+  assert.deepEqual(Array.from(w.THEMES, (t) => t.id).join(','), 'mint,soda,berry,candy', '淡色仅保留薄荷，另三套为多巴胺');
   w.openThemeSheet();
   const box = w.document.getElementById('themeList');
-  assert.ok(box.innerHTML.includes('薄荷奶青') && box.innerHTML.includes('橘子汽水') && box.innerHTML.includes('莓果气泡') && box.innerHTML.includes('电光蓝莓'));
+  assert.ok(box.innerHTML.includes('薄荷奶青') && box.innerHTML.includes('橘子汽水') && box.innerHTML.includes('莓果气泡') && box.innerHTML.includes('彩虹糖'));
   assert.ok(w.document.getElementById('mTheme').classList.contains('show'));
   w.pickTheme('soda');
   assert.equal(w.document.documentElement.getAttribute('data-theme'), 'soda');
@@ -21,9 +21,9 @@ test('默认皮肤为薄荷奶青，共 4 套（1 淡色 + 3 多巴胺）并写�
   w.pickTheme('berry');
   assert.equal(w.document.documentElement.getAttribute('data-theme'), 'berry');
   assert.equal(w.document.querySelector('meta[name="theme-color"]').getAttribute('content'), '#FFD6EA');
-  w.pickTheme('blueberry');
-  assert.equal(w.document.documentElement.getAttribute('data-theme'), 'blueberry');
-  assert.equal(w.document.querySelector('meta[name="theme-color"]').getAttribute('content'), '#B9DBFF', '状态栏颜色跟随皮肤');
+  w.pickTheme('candy');
+  assert.equal(w.document.documentElement.getAttribute('data-theme'), 'candy');
+  assert.equal(w.document.querySelector('meta[name="theme-color"]').getAttribute('content'), '#FFE66E', '状态栏颜色跟随皮肤');
   w.pickTheme('not-exist');
   assert.equal(w.document.documentElement.getAttribute('data-theme'), 'mint', '非法值回退默认');
 });
@@ -61,19 +61,22 @@ test('皮肤面板渲染 4 张预览卡与选中标记', async () => {
   assert.ok(box.querySelector('.th-card.on').getAttribute('onclick').includes('soda'));
 });
 
-test('电光蓝莓为多巴胺撞色主题：高饱和蓝黄、主色实底用白字、样式表具备对应规则', async () => {
+test('彩虹糖为多色多巴胺主题：玫红/明黄/亮蓝/薄荷绿齐上，底色四色渐变，样式表具备对应规则', async () => {
   const w = await loadIndex();
-  w.pickTheme('blueberry');
-  assert.equal(w.curTheme(), 'blueberry');
+  w.pickTheme('candy');
+  assert.equal(w.curTheme(), 'candy');
   const css = readFileSync(INDEX_PATH.replace('index.html', 'style.css'), 'utf8');
-  const block = css.slice(css.indexOf('html[data-theme="blueberry"]{'), css.indexOf('html[data-theme="blueberry"] body'));
-  assert.ok(block.includes('--bg:#E3F0FF') && block.includes('--primary:#2B5BFF'), '蓝底电光蓝主色');
-  assert.ok(block.includes('--yellow:#FFD93D') && block.includes('--red:#FF5A73'), '柠檬黄 + 亮粉撞色');
-  assert.ok(css.includes('html[data-theme="blueberry"] body{background:linear-gradient'), '蓝色渐变页面背景');
-  assert.ok(css.includes('html[data-theme="blueberry"] .pc{background:linear-gradient'), '总积分卡蓝黄渐变');
-  assert.ok(!css.includes('data-theme="night"'), '丑的暗色主题已下线');
-  /* 首页预置脚本放行 blueberry，刷新后不丢皮肤；旧的 night 偏好回退默认 */
+  const block = css.slice(css.indexOf('html[data-theme="candy"]{'), css.indexOf('html[data-theme="candy"] body'));
+  assert.ok(block.includes('--primary:#FF3D8B') && block.includes('--yellow:#FFD93D'), '玫红主色 + 柠檬黄');
+  assert.ok(block.includes('--blue:#39B6FF') && block.includes('--green:#22D6A5'), '亮蓝 + 薄荷绿同时在场');
+  assert.ok(block.includes('--red:#FF4D5E'), '亮红语义色');
+  const bg = css.slice(css.indexOf('html[data-theme="candy"] body'), css.indexOf('html[data-theme="candy"] body') + 120);
+  assert.ok((bg.match(/#/g) || []).length >= 4, '页面背景为黄→粉→紫→青四色渐变');
+  assert.ok(css.includes('html[data-theme="candy"] .cta{background:linear-gradient'), '主按钮玫红→橙渐变');
+  assert.ok(css.includes('html[data-theme="candy"] .pc{background:linear-gradient'), '总积分卡玫红→橙→柠檬黄渐变');
+  const core = readFileSync(INDEX_PATH.replace('index.html', 'core.js'), 'utf8');
+  assert.ok(core.includes('pv.mid'), '皮肤预览支持三段渐变（多色色带）');
   const html = readFileSync(INDEX_PATH, 'utf8');
-  assert.ok(html.includes("'blueberry':1"), '首屏脚本放行 blueberry');
-  assert.ok(!html.includes("'night':1"), 'night 已下线，旧偏好会回退默认');
+  assert.ok(html.includes("'candy':1"), '首屏脚本放行 candy');
+  assert.ok(!html.includes("'blueberry':1"), '旧蓝莓偏好回退默认');
 });
