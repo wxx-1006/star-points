@@ -611,70 +611,71 @@ body.kid-mode{padding-bottom:72px}
 .schip span b{font:700 10px/1 var(--ff);opacity:.75;margin-left:4px}
 .kid-sync-bar{margin:10px 16px 0;padding:8px 12px;border-radius:10px;background:var(--yellow-l);border:1px solid var(--line);color:var(--yel-deep);font:600 11px/1.5 var(--ff);cursor:pointer}
 
-/* ===== 皮肤系统（v1.6）：四套浅色主题，全部走 token；默认「薄荷奶青」 =====
-   语义色纪律不变：--red 家族只表示扣分/错误/危险；--primary 家族才是主按钮/品牌色。 */
+/* ===== 皮肤系统（v1.6）：四套冷调/活力主题，全部走 token；默认「松石青」 =====
+   语义色纪律不变：--red 家族只表示扣分/错误/危险；--primary 家族才是主按钮/品牌色。
+   配色基调：青绿 / 橙蓝 / 蓝青 / 蓝橙撞色，不含粉紫，整体偏男生、硬朗清爽。 */
 html[data-theme="mint"]{
-  --bg:#F1F9F5;--card:#FFFFFF;--ink:#2C3E36;--ink2:#6F857A;--ink3:#A9BDB2;--line:#E1EFE8;--fill:#EAF5EF;--overlay:rgba(30,52,43,.42);
-  --red:#EF7B6C;--red-deep:#C25544;--red-l:#FDECE8;
-  --yellow:#F2BA5C;--yel-deep:#8F6416;--yellow-l:#FCF3DF;
-  --blue:#5FA8D3;--blue-deep:#2F7096;--blue-l:#E5F2FA;
-  --green:#4BB487;--grn-deep:#2A7A58;--green-l:#E4F4EC;
-  --primary:#2FA98B;--primary-deep:#1F7C65;--primary-l:#E2F6EF;
-  --sh-card:0 1px 2px rgba(31,80,63,.04),0 6px 18px rgba(31,80,63,.06);
-  --sh-cta:0 6px 16px rgba(47,169,139,.26);
+  --bg:#EAF5F3;--card:#FFFFFF;--ink:#16302C;--ink2:#587570;--ink3:#9AB6B0;--line:#D6EAE5;--fill:#E4F2EE;--overlay:rgba(15,45,40,.42);
+  --red:#E85D4A;--red-deep:#B23020;--red-l:#FCE6E1;
+  --yellow:#F0B429;--yel-deep:#855A00;--yellow-l:#FBF1D5;
+  --blue:#3C8FD6;--blue-deep:#1B5E9B;--blue-l:#E2F0FB;
+  --green:#2FA76E;--grn-deep:#1A6C44;--green-l:#E1F5EB;
+  --primary:#0E8F7A;--primary-deep:#0A6A5A;--primary-l:#D3F0E9;
+  --sh-card:0 1px 2px rgba(15,70,60,.04),0 6px 18px rgba(15,70,60,.07);
+  --sh-cta:0 6px 16px rgba(14,143,122,.26);
 }
 html[data-theme="soda"]{
-  --bg:#FFF7DD;--card:#FFFFFF;--ink:#3A2A12;--ink2:#8A7250;--ink3:#C7B48E;--line:#F6E7BF;--fill:#FFF4D6;--overlay:rgba(60,40,10,.42);
-  --red:#FF5A4E;--red-deep:#D93A2E;--red-l:#FFE5E0;
-  --yellow:#FFC53D;--yel-deep:#946609;--yellow-l:#FFF3D2;
-  --blue:#3E9EF7;--blue-deep:#1B6FC4;--blue-l:#E3F2FF;
-  --green:#2DC48A;--grn-deep:#148A5E;--green-l:#DFF8EE;
-  --primary:#FF6B2C;--primary-deep:#D94A10;--primary-l:#FFE3D0;
+  --bg:#FFF4CC;--card:#FFFFFF;--ink:#33230E;--ink2:#80643C;--ink3:#C2A87C;--line:#F5E3B8;--fill:#FFF0C8;--overlay:rgba(60,40,10,.42);
+  --red:#F25548;--red-deep:#BE2E22;--red-l:#FFE3DE;
+  --yellow:#FFD02E;--yel-deep:#8A5C00;--yellow-l:#FFF4C9;
+  --blue:#1E88E5;--blue-deep:#0C5FB5;--blue-l:#DFEFFF;
+  --green:#1FB57A;--grn-deep:#0A774D;--green-l:#DCF7EB;
+  --primary:#FF6A1A;--primary-deep:#D24800;--primary-l:#FFE3D1;
   --sh-card:0 2px 4px rgba(160,90,20,.05),0 6px 18px rgba(160,90,20,.08);
-  --sh-cta:0 6px 16px rgba(255,107,44,.32);
+  --sh-cta:0 6px 16px rgba(255,106,26,.32);
 }
-html[data-theme="berry"]{
-  --bg:#FFF0F7;--card:#FFFFFF;--ink:#3A2438;--ink2:#8B6885;--ink3:#C9A9C4;--line:#F8E1EF;--fill:#FFEBF5;--overlay:rgba(70,30,60,.42);
-  --red:#FF4D6D;--red-deep:#D42A4D;--red-l:#FFE2E9;
-  --yellow:#FFC53D;--yel-deep:#946609;--yellow-l:#FFF3D2;
-  --blue:#4C8DFF;--blue-deep:#245FC9;--blue-l:#E4EDFF;
-  --green:#1FCB9A;--grn-deep:#0E8C69;--green-l:#DDFAF2;
-  --primary:#FF4D8D;--primary-deep:#D42468;--primary-l:#FFD9E8;
-  --sh-card:0 2px 4px rgba(190,50,120,.05),0 6px 18px rgba(190,50,120,.08);
-  --sh-cta:0 6px 16px rgba(255,77,141,.32);
+html[data-theme="ocean"]{
+  --bg:#E8F2FF;--card:#FFFFFF;--ink:#0F2547;--ink2:#4E6A94;--ink3:#90A8CB;--line:#D2E3FA;--fill:#E3EEFF;--overlay:rgba(10,30,70,.45);
+  --red:#F2555A;--red-deep:#C02229;--red-l:#FFE2E3;
+  --yellow:#FFC531;--yel-deep:#8A5E00;--yellow-l:#FFF3C4;
+  --blue:#1F6BFF;--blue-deep:#0B4BD1;--blue-l:#D6E6FF;
+  --green:#17B890;--grn-deep:#0A7B62;--green-l:#D5F6EE;
+  --primary:#1F6BFF;--primary-deep:#0B4BD1;--primary-l:#D6E6FF;
+  --sh-card:0 2px 4px rgba(15,60,140,.05),0 8px 20px rgba(15,60,140,.09);
+  --sh-cta:0 6px 16px rgba(31,107,255,.32);
 }
 html[data-theme="candy"]{
-  --bg:#FFF3C4;--card:#FFFFFF;--ink:#3A2140;--ink2:#7A5A80;--ink3:#B79FBD;--line:#FBE3EF;--fill:#FFF0F8;--overlay:rgba(60,25,60,.42);
-  --red:#FF4D5E;--red-deep:#D4243A;--red-l:#FFE2E6;
-  --yellow:#FFD93D;--yel-deep:#8A6100;--yellow-l:#FFF7CC;
-  --blue:#39B6FF;--blue-deep:#0E75C4;--blue-l:#DFF3FF;
-  --green:#22D6A5;--grn-deep:#0A8064;--green-l:#D9FAF1;
-  --primary:#FF3D8B;--primary-deep:#C91964;--primary-l:#FFE0EE;
-  --sh-card:0 2px 4px rgba(200,60,120,.06),0 8px 20px rgba(200,60,120,.10);
-  --sh-cta:0 8px 18px rgba(255,61,139,.36);
+  --bg:#EEF6FF;--card:#FFFFFF;--ink:#10294A;--ink2:#4A6A90;--ink3:#8FA9C6;--line:#D9E8F8;--fill:#E8F2FC;--overlay:rgba(10,30,70,.45);
+  --red:#FF4D4D;--red-deep:#C92424;--red-l:#FFE0E0;
+  --yellow:#FFD93D;--yel-deep:#8A6100;--yellow-l:#FFF4BF;
+  --blue:#00A8E8;--blue-deep:#006C9E;--blue-l:#DFF3FF;
+  --green:#18C97A;--grn-deep:#0A7C49;--green-l:#D8F8E7;
+  --primary:#1E6BFF;--primary-deep:#0B49CC;--primary-l:#D9E7FF;
+  --sh-card:0 2px 4px rgba(15,60,140,.06),0 8px 20px rgba(15,60,140,.10);
+  --sh-cta:0 8px 18px rgba(30,107,255,.36);
 }
-html[data-theme="mint"] body{background:linear-gradient(180deg,#E7F6EF 0%,#F3FAF7 260px,#F3FAF7 100%) fixed}
-html[data-theme="soda"] body{background:linear-gradient(180deg,#FFE9A8 0%,#FFF7DD 280px,#FFF7DD 100%) fixed}
-html[data-theme="berry"] body{background:linear-gradient(180deg,#FFD6EA 0%,#FFF0F7 280px,#FFF0F7 100%) fixed}
-html[data-theme="candy"] body{background:linear-gradient(155deg,#FFE66E 0%,#FFB8DD 32%,#C3B6FF 64%,#9EE9FF 100%) fixed}
-html[data-theme="mint"] .header,html[data-theme="soda"] .header,html[data-theme="berry"] .header,html[data-theme="candy"] .header{background:transparent}
-html[data-theme="mint"] .header.scrolled,html[data-theme="soda"] .header.scrolled,html[data-theme="berry"] .header.scrolled,html[data-theme="candy"] .header.scrolled{background:var(--card)}
-/* 彩虹糖：多巴胺撞色——黄/粉/紫/青渐变底，主按钮玫红→橙，次按钮柠檬黄→橙，总积分卡玫红→橙→柠檬黄 */
-html[data-theme="candy"] .cta{background:linear-gradient(135deg,#FF3D8B 0%,#FF7A3D 100%);color:#fff;box-shadow:var(--sh-cta)}
-html[data-theme="candy"] .cta2{background:linear-gradient(135deg,#FFE14D 0%,#FFB13D 100%);color:#5A3D00}
-html[data-theme="candy"] .pc{background:linear-gradient(135deg,#FF4F9A 0%,#FF8A5B 48%,#FFD93D 100%);border-color:transparent}
+html[data-theme="mint"] body{background:linear-gradient(180deg,#C9EAE5 0%,#EAF5F3 280px,#EAF5F3 100%) fixed}
+html[data-theme="soda"] body{background:linear-gradient(180deg,#FFE08A 0%,#FFF4CC 280px,#FFF4CC 100%) fixed}
+html[data-theme="ocean"] body{background:linear-gradient(180deg,#B9D9FF 0%,#E8F2FF 280px,#E8F2FF 100%) fixed}
+html[data-theme="candy"] body{background:linear-gradient(155deg,#8FE0FF 0%,#A8F0D0 32%,#FFEA6B 64%,#FFA94D 100%) fixed}
+html[data-theme="mint"] .header,html[data-theme="soda"] .header,html[data-theme="ocean"] .header,html[data-theme="candy"] .header{background:transparent}
+html[data-theme="mint"] .header.scrolled,html[data-theme="soda"] .header.scrolled,html[data-theme="ocean"] .header.scrolled,html[data-theme="candy"] .header.scrolled{background:var(--card)}
+/* 超能撞色：多巴胺撞色——青/绿/黄/橙渐变底，主按钮蓝→青、次按钮黄→橙、总积分卡蓝→青→绿 */
+html[data-theme="candy"] .cta{background:linear-gradient(135deg,#1E6BFF 0%,#00B8D9 100%);color:#fff;box-shadow:var(--sh-cta)}
+html[data-theme="candy"] .cta2{background:linear-gradient(135deg,#FFE14D 0%,#FFA92E 100%);color:#5A3A00}
+html[data-theme="candy"] .pc{background:linear-gradient(135deg,#1E6BFF 0%,#00B8D9 50%,#2ED47A 100%);border-color:transparent}
 html[data-theme="candy"] .pc .lb,html[data-theme="candy"] .pc .td{color:rgba(255,255,255,.9)}
-html[data-theme="candy"] .pc .pts{color:#fff;text-shadow:0 2px 12px rgba(170,30,90,.28)}
+html[data-theme="candy"] .pc .pts{color:#fff;text-shadow:0 2px 12px rgba(10,60,150,.28)}
 html[data-theme="candy"] .pc .td .up,html[data-theme="candy"] .pc .td .down{color:#fff}
 html[data-theme="candy"] .pc-brick{background:rgba(255,255,255,.3)}
 html[data-theme="candy"] .pc-brick .studi{background:#fff}
-html[data-theme="candy"] .ck-cd.full{background:linear-gradient(150deg,#FF3D8B 0%,#FF8A3D 100%)}
-html[data-theme="candy"] .ck-lg.full{background:linear-gradient(150deg,#FF3D8B 0%,#FF8A3D 100%)}
+html[data-theme="candy"] .ck-cd.full{background:linear-gradient(150deg,#1E6BFF 0%,#00B8D9 100%)}
+html[data-theme="candy"] .ck-lg.full{background:linear-gradient(150deg,#1E6BFF 0%,#00B8D9 100%)}
 html[data-theme="candy"] .ck-cd.full .ck-cd-bar{background:rgba(255,255,255,.4)}
-/* 多巴胺皮肤：总积分卡和主行动按钮给足饱和撞色，活泼但不刺眼 */
-html[data-theme="soda"] .pc{background:linear-gradient(150deg,#FFFFFF 40%,#FFE3D0 78%,#FFD5B8 100%)}
-html[data-theme="berry"] .pc{background:linear-gradient(150deg,#FFFFFF 40%,#FFD9E8 78%,#FFC7E0 100%)}
-html[data-theme="soda"] .cta,html[data-theme="berry"] .cta,html[data-theme="candy"] .cta{box-shadow:var(--sh-cta)}
+/* 总积分卡撞色渐变：橙黄 / 蓝青 */
+html[data-theme="soda"] .pc{background:linear-gradient(150deg,#FFFFFF 38%,#FFE3D1 72%,#FFD08A 100%)}
+html[data-theme="ocean"] .pc{background:linear-gradient(150deg,#FFFFFF 36%,#D6E6FF 72%,#A8E9F5 100%)}
+html[data-theme="soda"] .cta,html[data-theme="ocean"] .cta,html[data-theme="candy"] .cta{box-shadow:var(--sh-cta)}
 
 /* 顶栏左侧皮肤入口：白色圆形图标按钮，图标颜色跟随当前主题主色 */
 .theme-btn{position:absolute;top:8px;left:16px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;background:var(--card);border:var(--bd);border-radius:var(--r-full);color:var(--primary);cursor:pointer;box-shadow:var(--sh-card);transition:transform .15s,box-shadow .15s;z-index:50;-webkit-tap-highlight-color:transparent}

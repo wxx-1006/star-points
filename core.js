@@ -19,13 +19,13 @@ var loginRole='parent'; // 登录页当前选中角色（'parent' | 'kid'）
 var pendingLogin=null;  // PIN 验证期间挂起的家长身份 {phone,name}
 var syncStatus='off'; // off(未配置/灰) | loading(黄) | synced(绿) | error(红)
 var syncErr='';       // 最近一次同步失败提示，显示在设置页「云端同步」状态行
-/* ===== 皮肤系统：1 套淡色（薄荷奶青）+ 3 套多巴胺（橘子汽水 / 莓果气泡 / 彩虹糖），偏好按设备存本机（sp_theme），默认「薄荷奶青」 ===== */
+/* ===== 皮肤系统：4 套偏男生冷调/活力主题（松石青 / 橘子汽水 / 深海蓝 / 超能撞色），偏好按设备存本机（sp_theme），默认「松石青」 ===== */
 var THEME_KEY='sp_theme';
 var THEMES=[
-  {id:'mint',name:'薄荷奶青',desc:'淡色 · 清爽',meta:'#E7F6EF',sw:['#2FA98B','#F2BA5C','#5FA8D3'],pv:{bg:'#E7F6EF',bg2:'#F3FAF7',card:'#FFFFFF',soft:'#D8EEE5'}},
-  {id:'soda',name:'橘子汽水',desc:'多巴胺 · 橙黄',meta:'#FFE9A8',sw:['#FF6B2C','#FFC53D','#3E9EF7'],pv:{bg:'#FFE9A8',bg2:'#FFF7DD',card:'#FFFFFF',soft:'#FFDDB0'}},
-  {id:'berry',name:'莓果气泡',desc:'多巴胺 · 粉紫',meta:'#FFD6EA',sw:['#FF4D8D','#FFC53D','#6C7BFF'],pv:{bg:'#FFD6EA',bg2:'#FFF0F7',card:'#FFFFFF',soft:'#FFCCE2'}},
-  {id:'candy',name:'彩虹糖',desc:'多巴胺 · 撞色',meta:'#FFE66E',sw:['#FF3D8B','#FFD93D','#39B6FF'],pv:{bg:'#FFE66E',mid:'#FFB8DD',bg2:'#9EE9FF',card:'#FFFFFF',soft:'#FFD1E8'}}
+  {id:'mint',name:'松石青',desc:'冷色 · 清爽',meta:'#C9EAE5',sw:['#0E8F7A','#F0B429','#3C8FD6'],pv:{bg:'#C9EAE5',bg2:'#EAF5F3',card:'#FFFFFF',soft:'#CDE9E2'}},
+  {id:'soda',name:'橘子汽水',desc:'活力 · 橙蓝',meta:'#FFE08A',sw:['#FF6A1A','#FFD02E','#1E88E5'],pv:{bg:'#FFE08A',bg2:'#FFF4CC',card:'#FFFFFF',soft:'#FFD8A8'}},
+  {id:'ocean',name:'深海蓝',desc:'冷色 · 蓝青',meta:'#B9D9FF',sw:['#1F6BFF','#00B8D9','#FFC531'],pv:{bg:'#B9D9FF',bg2:'#E8F2FF',card:'#FFFFFF',soft:'#C6DFFF'}},
+  {id:'candy',name:'超能撞色',desc:'多巴胺 · 蓝橙',meta:'#8FE0FF',sw:['#1E6BFF','#FFD93D','#FF7A1A'],pv:{bg:'#8FE0FF',mid:'#A8F0D0',bg2:'#FFEA6B',card:'#FFFFFF',soft:'#BFE8FF'}}
 ];
 function themeById(id){for(var i=0;i<THEMES.length;i++)if(THEMES[i].id===id)return THEMES[i];return null}
 function curTheme(){var a=document.documentElement.getAttribute('data-theme');return themeById(a)?a:'mint'}
