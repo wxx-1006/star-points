@@ -604,13 +604,19 @@ body.kid-mode{padding-bottom:72px}
 .ck-cd.part .ck-cd-d,.ck-cd.part .ck-cd-pct{color:var(--primary-deep)}
 .ck-cd.part .ck-cd-num{color:var(--primary-deep);opacity:.9}
 .ck-cd.part .ck-cd-bar{background:rgba(255,255,255,.78)}
-/* 60% 以下（含 0% 未打卡）：橙色系 —— 强化浅橙底 + 深橙字，与蓝色形成明显区分
-   放在 .part 之后覆盖：<60% 的格子在 JS 里同时带 part low 或 none */
-.ck-cd.low,.ck-cd.none{background:var(--warn-mid);border-color:#E8B968}
-.ck-cd.low .ck-cd-d,.ck-cd.low .ck-cd-pct,.ck-cd.none .ck-cd-d,.ck-cd.none .ck-cd-pct{color:var(--warn-deep)}
-.ck-cd.low .ck-cd-num,.ck-cd.none .ck-cd-num{color:var(--warn-deep);opacity:.9}
-.ck-cd.low .ck-cd-bar,.ck-cd.none .ck-cd-bar{background:rgba(255,255,255,.78)}
-.ck-cd.low .ck-cd-bar i,.ck-cd.none .ck-cd-bar i{background:var(--warn)}
+/* 0% 未打卡：沿用原浅红底 + 红描边，不并入橙色系（一眼区分“完全没打卡”和“做了但不足60%”） */
+.ck-cd.none{background:var(--danger-mid);border-color:#E4A39F}
+.ck-cd.none .ck-cd-d,.ck-cd.none .ck-cd-pct{color:var(--red-deep)}
+.ck-cd.none .ck-cd-num{color:var(--red-deep);opacity:.9}
+.ck-cd.none .ck-cd-bar{background:rgba(255,255,255,.72)}
+.ck-cd.none .ck-cd-bar i{background:var(--red-deep);opacity:.6}
+/* 有完成但不足 60%：橙色系 —— 强化浅橙底 + 深橙字，与蓝色形成明显区分
+   放在 .part 之后覆盖：<60% 且已完成的格子在 JS 里带 part low */
+.ck-cd.low{background:var(--warn-mid);border-color:#E8B968}
+.ck-cd.low .ck-cd-d,.ck-cd.low .ck-cd-pct{color:var(--warn-deep)}
+.ck-cd.low .ck-cd-num{color:var(--warn-deep);opacity:.9}
+.ck-cd.low .ck-cd-bar{background:rgba(255,255,255,.78)}
+.ck-cd.low .ck-cd-bar i{background:var(--warn)}
 /* 全部完成：主色实底，白字，进度满格 */
 .ck-cd.full{background:var(--primary);border-color:var(--primary);box-shadow:none}
 .ck-cd.full .ck-cd-d,.ck-cd.full .ck-cd-pct,.ck-cd.full .ck-cd-num{color:var(--on-primary)}
@@ -625,7 +631,8 @@ body.kid-mode{padding-bottom:72px}
 .ck-cd.empty{background:transparent;cursor:default;outline:none}
 .ck-cal-note{display:flex;align-items:center;gap:6px;margin:7px 16px 0;font:500 10px/1.4 var(--ff);color:var(--ink3);flex-wrap:wrap}
 .ck-lg{display:inline-block;width:9px;height:9px;border-radius:3px;vertical-align:-1px;margin-right:2px}
-.ck-lg.low,.ck-lg.none{background:var(--warn-mid);border:1px solid #E8B968}
+.ck-lg.none{background:var(--danger-mid);border:1px solid #E4A39F}
+.ck-lg.low{background:var(--warn-mid);border:1px solid #E8B968}
 .ck-lg.part{background:var(--primary-mid);border:1px solid var(--primary)}
 .ck-lg.full{background:var(--primary)}
 .ck-cal-toggle{font:700 12px/1.4 var(--ff);color:var(--primary-deep);cursor:pointer;padding:2px 4px;white-space:nowrap}

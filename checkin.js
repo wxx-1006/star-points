@@ -202,7 +202,7 @@ function ckCalendarHtml(){ // 打卡日历：默认本周 7 天，展开为整�
   var head='<div class="sec-h"><div class="st-t">打卡日历</div>'
     +'<span class="ck-cal-toggle" onclick="ckCalToggle()">'+(ckCalOpen?'收起 ▴':'展开月历 ▾')+'</span></div>';
   var wdHead='<div class="ck-cal ck-cal-week"><span class="ck-wd">一</span><span class="ck-wd">二</span><span class="ck-wd">三</span><span class="ck-wd">四</span><span class="ck-wd">五</span><span class="ck-wd">六</span><span class="ck-wd">日</span></div>';
-  var note='<div class="ck-cal-note"><span class="ck-lg low"></span>低于60% <span class="ck-lg part"></span>60%及以上 <span class="ck-lg full"></span>全部完成 · 格内为当日完成率与完成项</div>';
+  var note='<div class="ck-cal-note"><span class="ck-lg none"></span>未打卡 <span class="ck-lg low"></span>低于60% <span class="ck-lg part"></span>60%及以上 <span class="ck-lg full"></span>全部完成 · 格内为当日完成率与完成项</div>';
   if(!ckCalOpen){ /* 周视图：本周一 ~ 本周日 */
     var wd=new Date(),dow=wd.getDay(),back=(dow===0)?6:(dow-1);
     wd.setDate(wd.getDate()-back);
