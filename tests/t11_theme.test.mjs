@@ -87,7 +87,7 @@ test('护眼与低刺激：平涂卡片、无持续动画、无霓虹发光、�
     return css.slice(b, css.indexOf('}', b));
   };
   assert.ok(rule('.pc').includes('background:var(--card)'), '总积分卡为平涂白卡，不用彩色渐变');
-  assert.ok(rule('.ck-cd.full').includes('background:var(--primary)'), '满勤格平涂主色，不用渐变高光');
+  assert.ok(rule('.ck-cd.full').includes('background:var(--success)'), '满勤格平涂成功绿，不用渐变高光');
   assert.ok(rule('.pc-brick').includes('display:none'), '去掉卡通积木装饰');
   assert.ok(rule('.fbrick').includes('display:none'), '登录页去掉漂浮积木');
   assert.ok(rule('.login-logo').includes('animation:none'), '登录 logo 不再无限弹跳');
@@ -116,7 +116,7 @@ test('可读性：关键文字/按钮配色通过 WCAG AA 4.5:1', () => {
   }
 });
 
-test('打卡状态与选中态底色强化：未打卡浅红 / <60% 浅橙 / ≥60% 浅蓝 / 按钮三态 / 选中实底', () => {
+test('打卡状态与选中态底色强化：完成率四色级（<40%红/40%橙/60%蓝/80%绿）与按钮三态、选中实底', () => {
   const css = cssOf();
   const rule = (sel) => {
     let i = css.indexOf(sel + '{');
@@ -126,13 +126,15 @@ test('打卡状态与选中态底色强化：未打卡浅红 / <60% 浅橙 / ≥
     return css.slice(b, css.indexOf('}', b));
   };
   const bg = (sel) => (rule(sel).match(/background:([^;}]+)/) || [])[1];
-  // 1) 日历格：未打卡(0%)保持原浅红；有完成但 <60% 橙色；≥60% 蓝色
-  assert.equal(bg('.ck-cd.none'), 'var(--danger-mid)', '0%未打卡格保持原浅红底（不并入橙色）');
-  assert.equal(bg('.ck-cd.low'), 'var(--warn-mid)', '低于60%且已完成的格用强化浅橙底');
-  assert.ok(css.includes('.ck-lg.none{background:var(--danger-mid)'), '图例未打卡色块与格子同为浅红');
-  assert.ok(css.includes('.ck-lg.low{background:var(--warn-mid)'), '图例低于60%色块为浅橙');
-  assert.equal(bg('.ck-cd.part'), 'var(--primary-mid)', '60%及以上格用强化浅蓝底');
-  assert.equal(bg('.ck-cd.full'), 'var(--primary)', '全部完成格主色实底');
+  // 1) 日历格：完成率四档色级 <40% 红 / ≥40% 橙 / ≥60% 蓝 / ≥80% 绿（100% 绿实底白字）
+  assert.equal(bg('.ck-cd.none'), 'var(--danger-mid)', '<40%（含未打卡）用强化浅红底');
+  assert.equal(bg('.ck-cd.low'), 'var(--warn-mid)', '40%~59% 用强化浅橙底');
+  assert.equal(bg('.ck-cd.part'), 'var(--primary-mid)', '60%~79% 用强化浅蓝底');
+  assert.equal(bg('.ck-cd.high'), 'var(--success-mid)', '80%~99% 用强化浅绿底');
+  assert.equal(bg('.ck-cd.full'), 'var(--success)', '100% 用成功绿实底白字');
+  for (const [cls, bgv] of [['.ck-lg.none', 'var(--danger-mid)'], ['.ck-lg.low', 'var(--warn-mid)'], ['.ck-lg.part', 'var(--primary-mid)'], ['.ck-lg.high', 'var(--success-mid)'], ['.ck-lg.full', 'var(--success)']]) {
+    assert.ok(css.includes(cls + '{background:' + bgv), '图例色块与格子同色：' + cls);
+  }
   // 2) 任务操作按钮：蓝 / 绿 / 红三种状态各用强化浅底
   assert.equal(bg('.ck-b'), 'var(--primary-mid)', '孩子打卡按钮强化蓝底');
   assert.equal(bg('.ck-b.p'), 'var(--success-mid)', '确认/补卡按钮强化绿底');
@@ -153,6 +155,7 @@ test('打卡状态与选中态底色强化：未打卡浅红 / <60% 浅橙 / ≥
     ['成功深字 on 强化绿底', '#0D5C3A', '#B7E3CC', 4.5],
     ['危险深字 on 强化红底', '#9C2A26', '#F6C7C4', 4.5],
     ['警告深字 on 强化橙底', '#7A4E0A', '#FBE1B0', 4.5],
+    ['白字 on 成功绿实底', '#FFFFFF', '#187A50', 4.5],
   ];
   for (const [name, fg, b, min] of pairs) {
     const r = contrast(fg, b);

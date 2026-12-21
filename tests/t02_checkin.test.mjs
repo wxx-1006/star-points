@@ -464,25 +464,42 @@ test('日历格内展示当日完成率与完成项（完成数/任务总数×10
   assert.ok(html.includes('>0%<') && html.includes('>0/4<'), '今日格内展示 0% 与 0/4');
 
   const b = w.ckBucket();
+  b[ds] = { a: { d: 1 } };
+  w.ckSaveBucket(b);
+  html = htmlOf();
+  assert.ok(html.includes('ck-cd none'), '25% < 40% → 红色 none 态（有完成但低于40%）');
+  assert.ok(html.includes('>25%<') && html.includes('>1/4<'), '1/4 = 25%');
+
   b[ds] = { a: { d: 1 }, b: { c: 1 }, c: { d: 1, mk: 2 } }; /* b 仅待确认不算完成；c 已补卡算完成 */
   w.ckSaveBucket(b);
   html = htmlOf();
-  assert.ok(html.includes('ck-cd part'), '部分完成 → part 态');
-  assert.ok(html.includes('ck-cd part low'), '50% < 60% → 橙色系 low 态');
+  assert.ok(html.includes('ck-cd low'), '50% ∈ [40%,60%) → 橙色 low 态');
+  assert.ok(!/class="ck-cd[^"]*part/.test(html), '50% 不再标蓝 part');
   assert.ok(html.includes('>50%<') && html.includes('>2/4<'), '2/4 = 50%，待确认不计入完成');
   assert.ok(!html.includes('>33%<'), '不会按 1/3 错误计算');
 
-  b[ds] = { a: { d: 1 }, b: { d: 1 }, c: { d: 1 } }; /* 3/4 = 75% ≥ 60% → 蓝色系 part，不带 low */
+  b[ds] = { a: { d: 1 }, b: { d: 1 }, c: { d: 1 } }; /* 3/4 = 75% ∈ [60%,80%) → 蓝色 part */
   w.ckSaveBucket(b);
   html = htmlOf();
-  assert.ok(/class="ck-cd[^"]*part(?! low)/.test(html), '75% ≥ 60% → 蓝色 part 态（不带 low）');
-  assert.ok(!html.includes('part low'), '60% 及以上不再标记 low');
+  assert.ok(/class="ck-cd[^"]*\bpart\b/.test(html), '75% → 蓝色 part 态');
+  assert.ok(!/class="ck-cd[^"]*low/.test(html), '75% 不标橙 low');
 
   b[ds] = { a: { d: 1 }, b: { d: 1 }, c: { d: 1 }, d: { d: 1 } };
   w.ckSaveBucket(b);
   html = htmlOf();
-  assert.ok(html.includes('ck-cd full'), '全部完成 → full 态');
+  assert.ok(html.includes('ck-cd full'), '全部完成 → full 态（绿实底）');
   assert.ok(html.includes('>100%<') && html.includes('>4/4<'), '4/4 = 100%');
+
+  /* 4/5 = 80% ∈ [80%,100%) → 绿色 high 态；临时加第 5 项任务，测完还原 */
+  const b5 = w.ckBucket();
+  b5._cfg.tasks.push({ id: 'e', name: '语文', subj: 'chinese', pt: 5, recur: { type: 'daily' } });
+  b5[ds] = { a: { d: 1 }, b: { d: 1 }, c: { d: 1 }, d: { d: 1 } };
+  w.ckSaveBucket(b5);
+  html = htmlOf();
+  assert.ok(/class="ck-cd[^"]*\bhigh\b/.test(html), '80% → 绿色 high 态');
+  assert.ok(html.includes('>80%<') && html.includes('>4/5<'), '4/5 = 80%');
+  b5._cfg.tasks.pop();
+  w.ckSaveBucket(b5);
 
   /* 未来日期：格子显示计划任务数（共 N 项），不显示 0% */
   html = w.ckCalendarHtml(); /* 周视图：本周内挑一个未来日 */

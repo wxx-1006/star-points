@@ -21,7 +21,7 @@
   --primary-mid:#C8DDF9;--primary-mid-hover:#B8D2F6;--primary-mid-active:#A8C8F2;
   --success-mid:#B7E3CC;--success-mid-hover:#A5DABE;--success-mid-active:#94D0B0;
   --danger-mid:#F6C7C4;--danger-mid-hover:#F2BCB8;--danger-mid-active:#EFA7A3;
-  /* 橙色强化浅底：打卡完成率 <60% 日期格专用（深橙字对比 5.65:1） */
+  /* 橙色强化浅底：打卡完成率 40%~59% 日期格专用（深橙字对比 5.65:1） */
   --warn-mid:#FBE1B0;--warn-mid-hover:#F9D698;--warn-mid-active:#F6CA80;
   /* —— 活力橙（点缀/次操作；浅底深字，避免高亮刺眼）—— */
   --accent:#D96B1F;--accent-deep:#9E4509;--accent-l:#FCEDE0;--accent-hover:#F8E0CC;--accent-active:#F2D1B6;
@@ -599,26 +599,33 @@ body.kid-mode{padding-bottom:72px}
 .ck-cd-plan{font:600 9px/1.25 var(--ff);color:var(--ink3);margin-top:2px;white-space:nowrap}
 /* 无任务日：只有日期 */
 .ck-cd.free .ck-cd-d{color:var(--ink3)}
-/* 60% 及以上（含 full）：蓝色系 —— 强化浅蓝底 + 主色进度 */
-.ck-cd.part{background:var(--primary-mid);border-color:#8FB6EA}
-.ck-cd.part .ck-cd-d,.ck-cd.part .ck-cd-pct{color:var(--primary-deep)}
-.ck-cd.part .ck-cd-num{color:var(--primary-deep);opacity:.9}
-.ck-cd.part .ck-cd-bar{background:rgba(255,255,255,.78)}
-/* 0% 未打卡：沿用原浅红底 + 红描边，不并入橙色系（一眼区分“完全没打卡”和“做了但不足60%”） */
+/* 色级 4 档：≥80% 绿 / ≥60% 蓝 / ≥40% 橙 / <40% 红（含 0% 未打卡）
+   均用强化浅底 + 对应深色字 + 同色进度条，文字对比 ≥4.5:1 */
+/* 0% ~ 39%：红色系 —— 强化浅红底 + 红描边（未打卡与完成率低同色级） */
 .ck-cd.none{background:var(--danger-mid);border-color:#E4A39F}
-.ck-cd.none .ck-cd-d,.ck-cd.none .ck-cd-pct{color:var(--red-deep)}
-.ck-cd.none .ck-cd-num{color:var(--red-deep);opacity:.9}
+.ck-cd.none .ck-cd-d,.ck-cd.none .ck-cd-pct{color:var(--danger-deep)}
+.ck-cd.none .ck-cd-num{color:var(--danger-deep);opacity:.9}
 .ck-cd.none .ck-cd-bar{background:rgba(255,255,255,.72)}
-.ck-cd.none .ck-cd-bar i{background:var(--red-deep);opacity:.6}
-/* 有完成但不足 60%：橙色系 —— 强化浅橙底 + 深橙字，与蓝色形成明显区分
-   放在 .part 之后覆盖：<60% 且已完成的格子在 JS 里带 part low */
+.ck-cd.none .ck-cd-bar i{background:var(--danger);opacity:.75}
+/* 40% ~ 59%：橙色系 —— 强化浅橙底 + 深橙字 */
 .ck-cd.low{background:var(--warn-mid);border-color:#E8B968}
 .ck-cd.low .ck-cd-d,.ck-cd.low .ck-cd-pct{color:var(--warn-deep)}
 .ck-cd.low .ck-cd-num{color:var(--warn-deep);opacity:.9}
 .ck-cd.low .ck-cd-bar{background:rgba(255,255,255,.78)}
 .ck-cd.low .ck-cd-bar i{background:var(--warn)}
-/* 全部完成：主色实底，白字，进度满格 */
-.ck-cd.full{background:var(--primary);border-color:var(--primary);box-shadow:none}
+/* 60% ~ 79%：蓝色系 —— 强化浅蓝底 + 深蓝字 */
+.ck-cd.part{background:var(--primary-mid);border-color:#8FB6EA}
+.ck-cd.part .ck-cd-d,.ck-cd.part .ck-cd-pct{color:var(--primary-deep)}
+.ck-cd.part .ck-cd-num{color:var(--primary-deep);opacity:.9}
+.ck-cd.part .ck-cd-bar{background:rgba(255,255,255,.78)}
+/* 80% ~ 99%：绿色系 —— 强化浅绿底 + 深绿字 */
+.ck-cd.high{background:var(--success-mid);border-color:#7FC4A2}
+.ck-cd.high .ck-cd-d,.ck-cd.high .ck-cd-pct{color:var(--success-deep)}
+.ck-cd.high .ck-cd-num{color:var(--success-deep);opacity:.9}
+.ck-cd.high .ck-cd-bar{background:rgba(255,255,255,.78)}
+.ck-cd.high .ck-cd-bar i{background:var(--success)}
+/* 100% 全部完成：绿色实底，白字，进度满格 */
+.ck-cd.full{background:var(--success);border-color:var(--success);box-shadow:none}
 .ck-cd.full .ck-cd-d,.ck-cd.full .ck-cd-pct,.ck-cd.full .ck-cd-num{color:var(--on-primary)}
 .ck-cd.full .ck-cd-bar{background:rgba(255,255,255,.35)}
 .ck-cd.full .ck-cd-bar i{background:var(--on-primary)}
@@ -627,14 +634,15 @@ body.kid-mode{padding-bottom:72px}
 .ck-cd.futur .ck-cd-d{color:var(--ink2)}
 /* 选中日期：外描边（不与填充冲突） */
 .ck-cd.cur{outline:2.5px solid var(--primary);outline-offset:1px}
-.ck-cd.full.cur{outline-color:var(--primary-deep)}
+.ck-cd.full.cur{outline-color:var(--success-deep)}
 .ck-cd.empty{background:transparent;cursor:default;outline:none}
 .ck-cal-note{display:flex;align-items:center;gap:6px;margin:7px 16px 0;font:500 10px/1.4 var(--ff);color:var(--ink3);flex-wrap:wrap}
 .ck-lg{display:inline-block;width:9px;height:9px;border-radius:3px;vertical-align:-1px;margin-right:2px}
 .ck-lg.none{background:var(--danger-mid);border:1px solid #E4A39F}
 .ck-lg.low{background:var(--warn-mid);border:1px solid #E8B968}
 .ck-lg.part{background:var(--primary-mid);border:1px solid var(--primary)}
-.ck-lg.full{background:var(--primary)}
+.ck-lg.high{background:var(--success-mid);border:1px solid var(--success)}
+.ck-lg.full{background:var(--success)}
 .ck-cal-toggle{font:700 12px/1.4 var(--ff);color:var(--primary-deep);cursor:pointer;padding:2px 4px;white-space:nowrap}
 .ck-cal-week{gap:5px}
 .ck-wd{text-align:center;font:600 11px/1.2 var(--ff);color:var(--ink2);padding-bottom:2px}
