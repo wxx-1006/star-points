@@ -31,7 +31,7 @@ export async function loadIndex(opts = {}) {
     url: opts.url || 'https://star.test/',
     runScripts: 'dangerously',
     pretendToBeVisual: true,
-    beforeParse(w) { w.fetch = opts.fetch || notFoundFetch; }
+    beforeParse(w) { if (opts.seed) opts.seed(w); w.fetch = opts.fetch || notFoundFetch; }
   });
   await new Promise((r) => setTimeout(r, 300));
   return dom.window;

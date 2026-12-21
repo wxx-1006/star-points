@@ -183,7 +183,8 @@ function ckDayCell(b,ds,label,extra){ // 日历格子：日期 + 完成率 + 完
   var cls='ck-cd'+(extra?' '+extra:'');
   if(!s.total)cls+=' free';
   else if(future)cls+=' futur';
-  else cls+=full?' full':(s.done?' part':' none');
+  else if(full)cls+=' full';
+  else cls+=(s.pct>=60?' part':(s.done?' part low':' none'));
   if(ds===ckDate)cls+=' cur';
   var inner='<span class="ck-cd-d">'+label+'</span>';
   if(s.total){
@@ -201,7 +202,7 @@ function ckCalendarHtml(){ // 打卡日历：默认本周 7 天，展开为整�
   var head='<div class="sec-h"><div class="st-t">打卡日历</div>'
     +'<span class="ck-cal-toggle" onclick="ckCalToggle()">'+(ckCalOpen?'收起 ▴':'展开月历 ▾')+'</span></div>';
   var wdHead='<div class="ck-cal ck-cal-week"><span class="ck-wd">一</span><span class="ck-wd">二</span><span class="ck-wd">三</span><span class="ck-wd">四</span><span class="ck-wd">五</span><span class="ck-wd">六</span><span class="ck-wd">日</span></div>';
-  var note='<div class="ck-cal-note"><span class="ck-lg none"></span>未打卡 <span class="ck-lg part"></span>部分完成 <span class="ck-lg full"></span>全部完成 · 格内为当日完成率与完成项</div>';
+  var note='<div class="ck-cal-note"><span class="ck-lg low"></span>低于60% <span class="ck-lg part"></span>60%及以上 <span class="ck-lg full"></span>全部完成 · 格内为当日完成率与完成项</div>';
   if(!ckCalOpen){ /* 周视图：本周一 ~ 本周日 */
     var wd=new Date(),dow=wd.getDay(),back=(dow===0)?6:(dow-1);
     wd.setDate(wd.getDate()-back);
@@ -1192,10 +1193,9 @@ function ckTokSave(){
   if(!v){toast('请填写令牌','err');return}
   try{localStorage.setItem(TOKEN_KEY,v)}catch(e){}
   ckTokClose();
-  if(!currentUser){ // 登录页：配好令牌后立即重新查找账本（打通新设备找回流程）
+  if(!currentUser){ // 登录页：配好令牌后立即重新查找账本（只检测不直接登录，找到后提示输入 PIN）
     toast('令牌已保存，正在查找账本…','ok');
-    var pEl=document.getElementById('loginPhone');
-    if(pEl&&pEl.value.trim())doLogin();else checkLoginPhone();
+    if(typeof checkLoginPhone==='function')checkLoginPhone();
     return;
   }
   ckPullAt=0;

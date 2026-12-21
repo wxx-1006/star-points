@@ -159,3 +159,83 @@ test('多目标追踪：过关后能自动进入下一轮并开始运动（阶�
   await new Promise((r) => setTimeout(r, 2700));
   assert.equal(w.motSt.phase, 'move', '记忆结束后应自动开始运动');
 });
+
+/* ===== 登录态健壮性（v1.8.0）：不再频繁掉登录 / 不再把老账号当新用户 ===== */
+test('自动登录：会话+本地账本存在但用户列表缺失 → 直接进入并自愈用户列表', async () => {
+  const w = await loadIndex({ seed(win){
+    win.localStorage.setItem('star_current', PHONE);
+    win.localStorage.setItem('***_' + PHONE, JSON.stringify({ totalPoints: 8, records: [], exchanges: [], ownerName: '小明' }));
+  }});
+  assert.equal(w.currentUser, PHONE, '自动进入家长会话');
+  assert.equal(w.sessionRole, 'parent');
+  assert.ok(!w.document.getElementById('loginPage').classList.contains('show'), '不弹登录页');
+  const users = JSON.parse(w.localStorage.getItem('star_users') || '[]');
+  assert.ok(users.some((u) => u.phone === PHONE && u.name === '小明'), '用户列表自动补回');
+});
+
+test('自动登录：主会话键丢失时用冗余会话备份兜底', async () => {
+  const w = await loadIndex({ seed(win){
+    win.localStorage.setItem('sp_session', JSON.stringify({ phone: PHONE, at: Date.now() }));
+    win.localStorage.setItem('***_' + PHONE, JSON.stringify({ totalPoints: 1, records: [], exchanges: [], ownerName: '小红' }));
+  }});
+  assert.equal(w.currentUser, PHONE, '备份会话也能自动登录');
+  assert.ok(!w.document.getElementById('loginPage').classList.contains('show'));
+});
+
+function cloudFetch(account){
+  const content = Buffer.from(JSON.stringify({ [PHONE]: account })).toString('base64');
+  return () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ content, sha: 's1' }) });
+}
+
+test('登录找回：云端已有账本时提示 PIN 登录，绝不弹新用户注册', async () => {
+  const w = await loadIndex({ fetch: cloudFetch({ records: [], exchanges: [], totalPoints: 9, ownerName: '小明', pinSalt: 'sa', pinHash: 'ha' }), seed(win){
+    win.localStorage.setItem('sp_gh_token', 'tok');
+  }});
+  w.document.getElementById('loginPhone').value = PHONE;
+  w.checkLoginPhone();
+  await sleep(300);
+  const hint = w.document.getElementById('loginDetectHint').textContent;
+  assert.ok(hint.includes('找到账本') && hint.includes('PIN'), '提示输入 PIN：' + hint);
+  assert.ok(!w.document.getElementById('mReg').classList.contains('show'), '不弹创建账本');
+  assert.ok(w.localStorage.getItem('***_' + PHONE), '云端账本已缓存到本机');
+  const users = JSON.parse(w.localStorage.getItem('star_users') || '[]');
+  assert.ok(users.some((u) => u.phone === PHONE), '找回后写入快速登录列表');
+});
+
+test('登录兜底：云端连接异常时不把老账号当新用户注册', async () => {
+  const w = await loadIndex({ fetch: () => Promise.reject(new Error('net down')), seed(win){
+    win.localStorage.setItem('sp_gh_token', 'tok');
+  }});
+  w.document.getElementById('loginPhone').value = PHONE;
+  w.doLogin();
+  await sleep(300);
+  assert.ok(!w.document.getElementById('mReg').classList.contains('show'), '网络异常不能弹新用户注册');
+  const hint = w.document.getElementById('loginDetectHint').textContent;
+  assert.ok(/异常|重试/.test(hint), '提示稍后重试：' + hint);
+});
+
+test('登录兜底：本机有该用户记录但账本缺失且无令牌 → 引导找回，不弹注册', async () => {
+  const w = await loadIndex({ seed(win){
+    win.localStorage.setItem('star_users', JSON.stringify([{ phone: PHONE, name: '小明' }]));
+  }});
+  w.document.getElementById('loginPhone').value = PHONE;
+  w.doLogin();
+  assert.ok(!w.document.getElementById('mReg').classList.contains('show'), '不能弹新用户注册');
+  assert.ok(w.document.getElementById('loginDetectHint').textContent.includes('找回'));
+});
+
+test('注册保护：云端已有带 PIN 的账本时中止注册，不覆盖云端 PIN', async () => {
+  const w = await loadIndex({ fetch: cloudFetch({ records: [], exchanges: [], totalPoints: 9, ownerName: '小明', pinSalt: 'sa', pinHash: 'oldhash' }), seed(win){
+    win.localStorage.setItem('sp_gh_token', 'tok');
+  }});
+  w.openRegister(PHONE);
+  w.document.getElementById('regName').value = '小明';
+  w.document.getElementById('regPin1').value = '1234';
+  w.document.getElementById('regPin2').value = '1234';
+  w.confirmRegister();
+  await sleep(300);
+  assert.ok(!w.document.getElementById('mReg').classList.contains('show'), '注册弹窗关闭');
+  const b = JSON.parse(w.localStorage.getItem('***_' + PHONE));
+  assert.equal(b.pinHash, 'oldhash', '保留云端原 PIN，不被新注册覆盖');
+  assert.ok(w.document.getElementById('loginDetectHint').textContent.includes('找到账本'));
+});

@@ -21,6 +21,8 @@
   --primary-mid:#C8DDF9;--primary-mid-hover:#B8D2F6;--primary-mid-active:#A8C8F2;
   --success-mid:#B7E3CC;--success-mid-hover:#A5DABE;--success-mid-active:#94D0B0;
   --danger-mid:#F6C7C4;--danger-mid-hover:#F2BCB8;--danger-mid-active:#EFA7A3;
+  /* 橙色强化浅底：打卡完成率 <60% 日期格专用（深橙字对比 5.65:1） */
+  --warn-mid:#FBE1B0;--warn-mid-hover:#F9D698;--warn-mid-active:#F6CA80;
   /* —— 活力橙（点缀/次操作；浅底深字，避免高亮刺眼）—— */
   --accent:#D96B1F;--accent-deep:#9E4509;--accent-l:#FCEDE0;--accent-hover:#F8E0CC;--accent-active:#F2D1B6;
   /* —— 语义色（护眼低饱和版本）—— */
@@ -597,17 +599,18 @@ body.kid-mode{padding-bottom:72px}
 .ck-cd-plan{font:600 9px/1.25 var(--ff);color:var(--ink3);margin-top:2px;white-space:nowrap}
 /* 无任务日：只有日期 */
 .ck-cd.free .ck-cd-d{color:var(--ink3)}
-/* 0%：有任务但一项未完成（未打卡）—— 强化浅红底 + 红描边，与已完成格一眼区分 */
-.ck-cd.none{background:var(--danger-mid);border-color:#E4A39F}
-.ck-cd.none .ck-cd-d,.ck-cd.none .ck-cd-pct{color:var(--red-deep)}
-.ck-cd.none .ck-cd-num{color:var(--red-deep);opacity:.9}
-.ck-cd.none .ck-cd-bar{background:rgba(255,255,255,.72)}
-.ck-cd.none .ck-cd-bar i{background:var(--red-deep);opacity:.6}
-/* 部分完成：强化浅蓝底 + 主色进度 */
+/* 60% 及以上（含 full）：蓝色系 —— 强化浅蓝底 + 主色进度 */
 .ck-cd.part{background:var(--primary-mid);border-color:#8FB6EA}
-.ck-cd.part .ck-cd-d{color:var(--primary-deep)}
+.ck-cd.part .ck-cd-d,.ck-cd.part .ck-cd-pct{color:var(--primary-deep)}
 .ck-cd.part .ck-cd-num{color:var(--primary-deep);opacity:.9}
 .ck-cd.part .ck-cd-bar{background:rgba(255,255,255,.78)}
+/* 60% 以下（含 0% 未打卡）：橙色系 —— 强化浅橙底 + 深橙字，与蓝色形成明显区分
+   放在 .part 之后覆盖：<60% 的格子在 JS 里同时带 part low 或 none */
+.ck-cd.low,.ck-cd.none{background:var(--warn-mid);border-color:#E8B968}
+.ck-cd.low .ck-cd-d,.ck-cd.low .ck-cd-pct,.ck-cd.none .ck-cd-d,.ck-cd.none .ck-cd-pct{color:var(--warn-deep)}
+.ck-cd.low .ck-cd-num,.ck-cd.none .ck-cd-num{color:var(--warn-deep);opacity:.9}
+.ck-cd.low .ck-cd-bar,.ck-cd.none .ck-cd-bar{background:rgba(255,255,255,.78)}
+.ck-cd.low .ck-cd-bar i,.ck-cd.none .ck-cd-bar i{background:var(--warn)}
 /* 全部完成：主色实底，白字，进度满格 */
 .ck-cd.full{background:var(--primary);border-color:var(--primary);box-shadow:none}
 .ck-cd.full .ck-cd-d,.ck-cd.full .ck-cd-pct,.ck-cd.full .ck-cd-num{color:var(--on-primary)}
@@ -622,7 +625,7 @@ body.kid-mode{padding-bottom:72px}
 .ck-cd.empty{background:transparent;cursor:default;outline:none}
 .ck-cal-note{display:flex;align-items:center;gap:6px;margin:7px 16px 0;font:500 10px/1.4 var(--ff);color:var(--ink3);flex-wrap:wrap}
 .ck-lg{display:inline-block;width:9px;height:9px;border-radius:3px;vertical-align:-1px;margin-right:2px}
-.ck-lg.none{background:var(--danger-mid);border:1px solid #E4A39F}
+.ck-lg.low,.ck-lg.none{background:var(--warn-mid);border:1px solid #E8B968}
 .ck-lg.part{background:var(--primary-mid);border:1px solid var(--primary)}
 .ck-lg.full{background:var(--primary)}
 .ck-cal-toggle{font:700 12px/1.4 var(--ff);color:var(--primary-deep);cursor:pointer;padding:2px 4px;white-space:nowrap}

@@ -9,7 +9,7 @@
 <title>赚星账本</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='8' y='36' width='84' height='56' rx='14' fill='%231F5FBF'/><circle cx='34' cy='36' r='13' fill='%231F5FBF'/><circle cx='66' cy='36' r='13' fill='%231F5FBF'/></svg>">
-<link rel="stylesheet" href="style.css?v=1.7.2">
+<link rel="stylesheet" href="style.css?v=1.8.0">
 </head>
 <body>
 
@@ -586,12 +586,12 @@
 
 <!-- ?v= 版本号：GitHub Pages 的静态资源默认缓存 10 分钟，改了代码不换版本号，
      手机/平板会继续跑旧 JS（表现为「改了半天没生效、问题反复」）。每次发版把 v 往上加一位。 -->
-<script src="quiz.js?v=1.7.2"></script>
-<script src="core.js?v=1.7.2"></script>
-<script src="sync.js?v=1.7.2"></script>
-<script src="ledger.js?v=1.7.2"></script>
-<script src="checkin.js?v=1.7.2"></script>
-<script src="focus-sync.js?v=1.7.2"></script>
+<script src="quiz.js?v=1.8.0"></script>
+<script src="core.js?v=1.8.0"></script>
+<script src="sync.js?v=1.8.0"></script>
+<script src="ledger.js?v=1.8.0"></script>
+<script src="checkin.js?v=1.8.0"></script>
+<script src="focus-sync.js?v=1.8.0"></script>
 <script>
 // 初始化：检查登录状态（孩子会话优先，其次家长会话）
 (function init(){
@@ -604,12 +604,18 @@
   if(phone){
     var users=getUsers();
     var u=users.find(function(x){return x.phone===phone});
-    if(u){
+    var b=(typeof loadBucket==='function')?loadBucket(phone):null;
+    /* 自动登录只看「会话手机号 + 本机用户记录或本机账本」：
+       不再强制要求 star_users 里有这条记录（老版本/清理后列表缺失时也能直接进入，不弹登录页再被当新用户） */
+    if(u||b){
+      var nm=(u&&u.name)||(b&&b.ownerName)||'我的账本';
       currentUser=phone;
       sessionRole='parent';
+      if(!u)upsertUser(phone,nm);
+      if(typeof persistStorage==='function')persistStorage();
       document.getElementById('userSwitch').style.display='';
-      document.getElementById('usAvatar').textContent=u.name.charAt(0);
-      document.getElementById('usName').textContent=u.name;
+      document.getElementById('usAvatar').textContent=nm.charAt(0);
+      document.getElementById('usName').textContent=nm;
     }
   }
   if(!currentUser){

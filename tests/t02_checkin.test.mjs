@@ -468,8 +468,15 @@ test('日历格内展示当日完成率与完成项（完成数/任务总数×10
   w.ckSaveBucket(b);
   html = htmlOf();
   assert.ok(html.includes('ck-cd part'), '部分完成 → part 态');
+  assert.ok(html.includes('ck-cd part low'), '50% < 60% → 橙色系 low 态');
   assert.ok(html.includes('>50%<') && html.includes('>2/4<'), '2/4 = 50%，待确认不计入完成');
   assert.ok(!html.includes('>33%<'), '不会按 1/3 错误计算');
+
+  b[ds] = { a: { d: 1 }, b: { d: 1 }, c: { d: 1 } }; /* 3/4 = 75% ≥ 60% → 蓝色系 part，不带 low */
+  w.ckSaveBucket(b);
+  html = htmlOf();
+  assert.ok(/class="ck-cd[^"]*part(?! low)/.test(html), '75% ≥ 60% → 蓝色 part 态（不带 low）');
+  assert.ok(!html.includes('part low'), '60% 及以上不再标记 low');
 
   b[ds] = { a: { d: 1 }, b: { d: 1 }, c: { d: 1 }, d: { d: 1 } };
   w.ckSaveBucket(b);

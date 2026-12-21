@@ -1,6 +1,7 @@
 var SK='***';
 var USER_KEY='star_users';
 var CURR_KEY='star_current';
+var SESSION_KEY='sp_session'; // 会话冗余备份（与 star_current 双写）：某一键缺失时仍可自动登录
 /* ===== 云端同步配置 =====
    数据仓库（私有）：wxx-1006/star-points-data，数据文件 sync-data.json。
    token 运行时输入：用户在设置页填入 Fine-grained token，仅存本机 localStorage，
@@ -22,8 +23,20 @@ var syncErr='';       // 最近一次同步失败提示，显示在设置页「�
 function getSyncToken(){try{return localStorage.getItem(TOKEN_KEY)||''}catch(e){return ''}}
 function getUsers(){try{var r=localStorage.getItem(USER_KEY);if(r)return JSON.parse(r)}catch(e){}return[]}
 function saveUsers(u){try{localStorage.setItem(USER_KEY,JSON.stringify(u))}catch(e){}}
-function getCurrentPhone(){try{return localStorage.getItem(CURR_KEY)||null}catch(e){}return null}
-function setCurrentPhone(p){try{localStorage.setItem(CURR_KEY,p)}catch(e){}}
+function getCurrentPhone(){
+  try{var p=localStorage.getItem(CURR_KEY);if(p)return p}catch(e){}
+  try{var s=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');if(s&&s.phone)return s.phone}catch(e){}
+  return null;
+}
+function setCurrentPhone(p){
+  try{if(p)localStorage.setItem(CURR_KEY,p);else localStorage.removeItem(CURR_KEY)}catch(e){}
+  try{if(p)localStorage.setItem(SESSION_KEY,JSON.stringify({phone:p,at:Date.now()}));else localStorage.removeItem(SESSION_KEY)}catch(e){}
+  if(p)persistStorage();
+}
+/* 请求浏览器把本站存储标记为持久化，降低系统清理缓存时把登录态/令牌一并清掉导致反复重新登录的概率 */
+function persistStorage(){
+  try{if(typeof navigator!=='undefined'&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){})}catch(e){}
+}
 function userKey(phone){return SK+'_'+phone}
 function ld(){var phone=currentUser;if(!phone)return gd();try{var r=localStorage.getItem(userKey(phone));if(r){var b=JSON.parse(r);if(b&&b.del){ // 载入时按删除墓碑过滤，清理由旧版本同步复活的流水
   b.records=(b.records||[]).filter(function(x){return !(x&&x.id&&b.del['r:'+x.id])});
@@ -303,10 +316,11 @@ function checkLoginPhone(){
   syncPull(phone).then(function(){
     if(seq!==detectSeq)return; // 过期检测：手机号已改动，丢弃本次结果
     var b2=loadBucket(phone);
-    if(b2&&b2.pinHash)setLoginDetectHint('找到账本，输入 PIN 登录','ok');
+    if(b2&&b2.pinHash){if(b2.ownerName)upsertUser(phone,b2.ownerName);setLoginDetectHint('找到账本，输入 PIN 登录','ok');}
     else if(b2)setLoginDetectHint('该账本尚未设置 PIN，点击登录后设置','ok');
     else if(!getSyncToken())setLoginDetectHint('本机无此账本；新设备请点下方「配置同步令牌」找回','nu');
-    else setLoginDetectHint('新用户：点击登录后将创建账本','nu');
+    else if(syncStatus==='error')setLoginDetectHint('云端连接异常，请检查网络或同步令牌后重试','nu');
+    else setLoginDetectHint('云端未找到该账号，确认是新用户请点「开始使用」','nu');
   });
 }
 function doLogin(){
@@ -314,10 +328,36 @@ function doLogin(){
   var phone=document.getElementById('loginPhone').value.trim();
   if(!/^\d{11}$/.test(phone)){toast('请输入正确的手机号','err');return}
   var b=loadBucket(phone);
-  if(!b&&getSyncToken()){
-    // 本地无桶：登录前静默拉一次云端兜底，防止防抖未完成时误判为新用户
-    setLoginDetectHint('正在查找账本…','na');
-    syncPull(phone).then(function(){doLoginResolve(phone,loadBucket(phone),true)});
+  var known=getUsers().some(function(x){return x.phone===phone});
+  if(!b){
+    if(getSyncToken()){
+      // 本地无桶：登录前必须拉一次云端确认——云端明确无此账号才走新用户注册；
+      // 网络/token 异常时绝不能当新用户处理（否则老账号被要求重建姓名+PIN 一遍遍重来）
+      setLoginDetectHint('正在查找账本…','na');
+      syncPull(phone).then(function(){
+        var b2=loadBucket(phone);
+        if(b2){doLoginResolve(phone,b2,true);return}
+        if(syncStatus==='error'||syncStatus==='loading'){
+          setLoginDetectHint('云端连接异常，请检查网络或同步令牌后重试','nu');
+          toast('暂时连不上云端，无法确认账号，请稍后重试','err');
+          return;
+        }
+        if(known){
+          setLoginDetectHint('本机账号数据缺失，请点下方「配置同步令牌找回」','nu');
+          toast('本机账号数据缺失，请先配置同步令牌找回','err');
+          return;
+        }
+        doLoginResolve(phone,null,true);
+      });
+      return;
+    }
+    if(known){
+      // 本机认识这个手机号但账本桶缺失：绝不能当成新用户去创建空账本，引导找回
+      setLoginDetectHint('本机账号数据缺失，请点下方「配置同步令牌找回」','nu');
+      toast('本机账号数据缺失，请先配置同步令牌找回','err');
+      return;
+    }
+    doLoginResolve(phone,null,false);
     return;
   }
   doLoginResolve(phone,b,false);
@@ -360,7 +400,10 @@ function openRegister(phone){
   document.getElementById('regPin2').value='';
   document.getElementById('regNotice').textContent=getSyncToken()
     ?'4 位数字 PIN 用于保护家长端，其他设备登录时输入手机号+PIN 即可，请牢记。'
-    :'未配置同步，建议先在设置页配置以找回已有账本'; // 不阻断
+    :'新用户请继续创建；已有账本（换过设备/清理过浏览器缓存）请关闭本窗口，点登录页下方「已有账本？配置同步令牌找回」恢复，不要重复创建。'; // 不阻断
+  if(getUsers().some(function(u){return u.phone===phone})){
+    document.getElementById('regNotice').textContent='本机已有该手机号的账号记录，但账本数据缺失。建议点下方关闭并配置同步令牌找回；继续创建会生成空账本。';
+  }
   document.getElementById('mReg').classList.add('show');
 }
 function closeRegister(){regCtx=null;document.getElementById('mReg').classList.remove('show')}
@@ -381,6 +424,37 @@ function confirmRegister(){
     setLoginDetectHint('找到账本，输入 PIN 登录','ok');
     return;
   }
+  if(!b&&!getSyncToken()&&getUsers().some(function(u){return u.phone===phone})){
+    closeRegister();
+    toast('本机账号数据缺失，请先配置同步令牌找回，不要重复创建','err');
+    setLoginDetectHint('本机账号数据缺失，请点下方「配置同步令牌找回」','nu');
+    return;
+  }
+  /* 配了 token 时先核对云端：云端已有带 PIN 的账本 → 中止注册并引导 PIN 登录，
+     避免网络延迟/本地缓存丢失时把老账号反复“当新用户”重建（还会覆盖云端 PIN）。 */
+  if(getSyncToken()){
+    setLoginDetectHint('正在核对账号…','na');
+    syncPull(phone).then(function(){
+      var b2=loadBucket(phone);
+      if(b2&&b2.pinHash){
+        closeRegister();
+        toast('该手机号已有账本，请输入 PIN 登录','err');
+        setLoginDetectHint('找到账本，输入 PIN 登录','ok');
+        return;
+      }
+      if(syncStatus==='error'&&!b2){
+        toast('无法连接云端，请检查网络后重试','err');
+        setLoginDetectHint('云端连接异常，请检查网络后重试','nu');
+        return;
+      }
+      createAccount(phone,name,p1);
+    });
+    return;
+  }
+  createAccount(phone,name,p1);
+}
+function createAccount(phone,name,p1){
+  var b=loadBucket(phone);
   var salt=genSalt();
   var pinFields={pinSalt:salt,pinHash:sha256hex(salt+p1)};
   if(!b){b=gd()}
@@ -538,7 +612,9 @@ function finishParentEntry(phone,name){
   currentUser=phone;
   sessionRole='parent';
   setCurrentPhone(phone);
-  if(name)upsertUser(phone,name);
+  var b=loadBucket(phone);
+  if(!name)name=(b&&b.ownerName)||matchLocalName(phone)||'我的账本';
+  upsertUser(phone,name);
   migrateOldData(phone);
   qzReloadForAccount(); // 刷题进度/错题/剔除按新账号本机键重建，防止上一账号内存态串号
   pendingLogin=null;
@@ -549,6 +625,7 @@ function upsertUser(phone,name){
   var users=getUsers();
   var exist=users.find(function(u){return u.phone===phone});
   if(!exist){users.push({phone:phone,name:name});saveUsers(users)}
+  else if(name&&!exist.name){exist.name=name;saveUsers(users)}
 }
 // 家长端视图复位：孩子会话固定在记录页，切回家长时回落到首页
 function showParentHomeView(){
@@ -596,6 +673,7 @@ function ensureOwnerName(){
 function startKidSession(parentPhone,nickname){
   clearKidSession();
   try{localStorage.setItem(KID_KEY,JSON.stringify({parentPhone:parentPhone,nickname:nickname||'孩子'}))}catch(e){}
+  persistStorage();
   sessionRole='kid';
   currentUser=parentPhone; // 复用家长桶做只读数据源；sd/syncPush 已被 role 守卫拦截
   document.getElementById('loginPage').classList.remove('show');

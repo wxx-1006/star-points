@@ -116,7 +116,7 @@ test('可读性：关键文字/按钮配色通过 WCAG AA 4.5:1', () => {
   }
 });
 
-test('打卡状态与选中态底色强化：未打卡浅红 / 部分完成浅蓝 / 按钮三态 / 选中实底', () => {
+test('打卡状态与选中态底色强化：<60% 浅橙 / ≥60% 浅蓝 / 按钮三态 / 选中实底', () => {
   const css = cssOf();
   const rule = (sel) => {
     let i = css.indexOf(sel + '{');
@@ -126,9 +126,10 @@ test('打卡状态与选中态底色强化：未打卡浅红 / 部分完成浅�
     return css.slice(b, css.indexOf('}', b));
   };
   const bg = (sel) => (rule(sel).match(/background:([^;}]+)/) || [])[1];
-  // 1) 日历格：未打卡(0%) 与部分完成都不再使用几乎与页面同色的最浅底
-  assert.equal(bg('.ck-cd.none'), 'var(--danger-mid)', '未打卡格用强化浅红底');
-  assert.equal(bg('.ck-cd.part'), 'var(--primary-mid)', '部分完成格用强化浅蓝底');
+  // 1) 日历格：完成率 ≥60% 蓝色系，<60%（含 0% 未打卡）橙色系
+  assert.equal(bg('.ck-cd.low'), 'var(--warn-mid)', '低于60%格用强化浅橙底');
+  assert.equal(bg('.ck-cd.none'), 'var(--warn-mid)', '0%未打卡格同属低于60% → 浅橙底');
+  assert.equal(bg('.ck-cd.part'), 'var(--primary-mid)', '60%及以上格用强化浅蓝底');
   assert.equal(bg('.ck-cd.full'), 'var(--primary)', '全部完成格主色实底');
   // 2) 任务操作按钮：蓝 / 绿 / 红三种状态各用强化浅底
   assert.equal(bg('.ck-b'), 'var(--primary-mid)', '孩子打卡按钮强化蓝底');
@@ -149,6 +150,7 @@ test('打卡状态与选中态底色强化：未打卡浅红 / 部分完成浅�
     ['主色深字 on 强化蓝底', '#164896', '#C8DDF9', 4.5],
     ['成功深字 on 强化绿底', '#0D5C3A', '#B7E3CC', 4.5],
     ['危险深字 on 强化红底', '#9C2A26', '#F6C7C4', 4.5],
+    ['警告深字 on 强化橙底', '#7A4E0A', '#FBE1B0', 4.5],
   ];
   for (const [name, fg, b, min] of pairs) {
     const r = contrast(fg, b);
