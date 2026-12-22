@@ -72,3 +72,72 @@ test('报告：自定义区间只统计所选范围', async () => {
   assert.ok(!body.includes('+77'), '区间外记录不应出现');
   assert.ok(body.includes('+8'), '区间内记录应出现');
 });
+
+/* ===== 本年按月柱状图：点击月份 → 下方加分/扣分/刷题打卡/兑换按该月统计（v1.8.3） ===== */
+test('报告：本年柱状图月份可点选，下方统计与明细弹窗联动到该月，再点取消', async () => {
+  const w = await setupWithRecords();
+  const curYm = w.today().slice(0, 7);
+  const year = curYm.slice(0, 4);
+  const prevYm = (curYm !== year + '-01') ? (year + '-01') : (year + '-02');
+  const prevDate = prevYm + '-15';
+  /* 上月（选中的目标月）：加分 61 / 扣分 -33 / 答题 7 / 兑换 1 次 50 分 */
+  w.ad.records.push(rec(w, { id: 'p1', date: prevDate, score: 61, category: '运动', name: '上月加分' }));
+  w.ad.records.push(rec(w, { id: 'p2', date: prevDate, score: -33, category: '拖拉', name: '上月扣分' }));
+  w.ad.records.push(rec(w, { id: 'p3', date: prevDate, score: 7, itemId: 'quiz_reward', name: '答题获取', category: '学习' }));
+  w.ad.exchanges.push({ id: 'pe1', date: prevDate, timestamp: Date.now(), name: '上月兑换', cost: 50 });
+  /* 本月：加分 8 / 扣分 -3 / 答题 2 / 兑换 2 次共 10 分 */
+  w.ad.records.push(rec(w, { id: 'c1', date: w.today(), score: 8, category: '阅读', name: '本月加分' }));
+  w.ad.records.push(rec(w, { id: 'c2', date: w.today(), score: -3, category: '拖拉', name: '本月扣分' }));
+  w.ad.records.push(rec(w, { id: 'c3', date: w.today(), score: 2, itemId: 'quiz_reward', name: '答题获取', category: '学习' }));
+  w.ad.exchanges.push({ id: 'ce1', date: w.today(), timestamp: Date.now(), name: '本月兑换1', cost: 5 });
+  w.ad.exchanges.push({ id: 'ce2', date: w.today(), timestamp: Date.now(), name: '本月兑换2', cost: 5 });
+
+  w.setReportRange('year');
+  let body = w.document.getElementById('reportBody').innerHTML;
+  assert.ok(body.includes('onclick="rdPickMonth(\'' + prevYm + '\')"'), '月份柱可点击选中');
+  assert.ok(body.includes('点击月份柱查看该月统计'), '有操作提示');
+  assert.ok(body.includes('+61') && body.includes('+8'), '未选月份时按整年展示（同时含上月 61 与本月 8）');
+  assert.ok(!body.includes('已选 '), '默认未选中月份');
+
+  w.rdPickMonth(prevYm);
+  body = w.document.getElementById('reportBody').innerHTML;
+  const label = prevYm.slice(0, 4) + '年' + parseInt(prevYm.slice(5), 10) + '月';
+  assert.ok(body.includes('已选 ' + label), '提示当前选中月份');
+  assert.ok(body.includes('加分构成 · ' + label), '加分构成标题标注月份');
+  assert.ok(body.includes('扣分构成 · ' + label), '扣分构成标题标注月份');
+  assert.ok(body.includes('+61') && !body.includes('+8'), '加分构成只含选中月份（仅 61，不含本月 8）');
+  assert.ok(body.includes('-33') && !body.includes('-3<'), '扣分构成只含选中月份');
+  assert.ok(body.includes('当月答对') && body.includes('当月答题积分'), '刷题卡片切换为当月口径');
+  assert.ok(body.includes('<div class="sv num">7</div>'), '当月答题积分为 7');
+  assert.ok(!body.includes('<div class="sv num">9</div>'), '不把两月答题积分相加');
+  assert.ok(body.includes('兑换（' + label + '，点击查看明细）'), '兑换标题标注月份');
+  assert.ok(body.includes('<div class="sv num">50</div>') && !body.includes('<div class="sv num">10</div>'), '兑换只统计选中月份');
+
+  /* 明细弹窗跟随选中月份 */
+  w.openRdCat('运动');
+  let modal = w.document.getElementById('mRdBody').innerHTML;
+  assert.ok(modal.includes('上月加分') && !modal.includes('作业全对'), '分类明细只列选中月份');
+  w.openRdQuiz();
+  modal = w.document.getElementById('mRdBody').innerHTML;
+  assert.ok(w.document.getElementById('mRdTitle').textContent.includes('答题积分明细 · ' + label), '答题明细标题标注月份');
+  assert.ok(modal.includes('7') && !modal.includes('2</'), '答题明细只含选中月份记录');
+
+  /* 再点同月取消，恢复整年 */
+  w.rdPickMonth(prevYm);
+  body = w.document.getElementById('reportBody').innerHTML;
+  assert.ok(!body.includes('已选 '), '取消选中');
+  assert.ok(body.includes('+61') && body.includes('+8'), '恢复整年统计（61 与 8 都回来）');
+  assert.ok(body.includes('累计答对'), '恢复累计口径');
+});
+
+test('报告：切换范围时清除已选月份，周/月视图柱状图仍点开单日明细', async () => {
+  const w = await setupWithRecords();
+  w.setReportRange('year');
+  w.rdPickMonth(w.today().slice(0, 7));
+  assert.ok(w.document.getElementById('reportBody').innerHTML.includes('已选 '));
+  w.setReportRange('month');
+  const body = w.document.getElementById('reportBody').innerHTML;
+  assert.ok(!body.includes('已选 '), '切换范围后清除月份选择');
+  assert.ok(!body.includes('rdPickMonth'), '非按月视图不出现月份选择');
+  assert.ok(body.includes('openRdDay('), '逐日柱仍打开单日明细');
+});

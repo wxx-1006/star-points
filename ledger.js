@@ -853,10 +853,17 @@ var reportRange='week'; // 'week' | 'month' | 'year' | 'custom'（内存态，�
 var rdStart=''; // 当前报告范围起点（YYYY-MM-DD），明细弹窗按此过滤
 var rdEnd='';   // 当前报告范围终点（明细弹窗过滤上限），空=今天
 var reportCustom={start:'',end:''}; // 自定义统计区间（内存态）
+var rdSelMonth=''; // 本年（或跨>62天的自定义区间）按月柱状图中选中的月份 YYYY-MM；空=统计整段，再点同月取消
 function rdEndDate(){return rdEnd||today()}
+function rdMonthLabel(ym){return parseInt(ym.slice(0,4),10)+'年'+parseInt(ym.slice(5),10)+'月'}
+function rdPickMonth(m){ // 点击月份柱：选中该月 / 再点同月取消；下方构成、刷题打卡、兑换与明细弹窗都按该月过滤
+  rdSelMonth=(m&&rdSelMonth!==m)?m:'';
+  renderReport();
+}
 function setReportRange(r){ // custom 打开区间选择弹窗，确认后再渲染；其余直接切换渲染
   if(r!=='week'&&r!=='month'&&r!=='year'&&r!=='custom')r='week';
   reportRange=r;
+  rdSelMonth='';
   if(r==='custom'){openReportCustom();return}
   renderReport();
 }
@@ -873,6 +880,7 @@ function applyReportCustom(){
   if(!s||!e){toast('请选择开始和结束日期','err');return}
   if(s>e){toast('开始日期不能晚于结束日期','err');return}
   reportCustom={start:s,end:e};
+  rdSelMonth='';
   cm('mReportCustom');
   renderReport();
 }
@@ -923,7 +931,6 @@ function renderReport(){
   if(reportRange==='custom'&&reportCustom.end){var pe=new Date(reportCustom.end+'T00:00:00');if(!isNaN(pe))endD=pe}
   var startStr=f(startD),endStr=f(endD);
   if(startStr>endStr){var tmpS=startStr;startStr=endStr;endStr=tmpS} // 兜底倒挂
-  rdStart=startStr;rdEnd=endStr; // 明细弹窗按此区间过滤
   // 净分序列：跨度>62天按月聚合（本年/长自定义），否则逐日
   var spanDays=Math.round((new Date(endStr+'T00:00:00')-new Date(startStr+'T00:00:00'))/86400000)+1;
   var byMonth=spanDays>62;
@@ -938,14 +945,28 @@ function renderReport(){
     }
   })();
   for(i=0;i<dl2.length;i++)netBy[dl2[i]]=0;
-  var recs=ad.records.filter(function(r){return r.date>=startStr&&r.date<=endStr});
-  var exs=ad.exchanges.filter(function(e){return e.date>=startStr&&e.date<=endStr});
   var keyOf=byMonth?function(ds){return ds.slice(0,7)}:function(ds){return ds}; // 月聚合：按 YYYY-MM 归入
+  // 净分序列始终按整段范围汇总（供柱状图使用）
+  var netRecs=ad.records.filter(function(r){return r.date>=startStr&&r.date<=endStr});
+  for(i=0;i<netRecs.length;i++){var rn=netRecs[i],kn=keyOf(rn.date);if(kn in netBy)netBy[kn]+=rn.score;}
+  // 选中月份：下方所有统计区间收敛到该月（未选=整段）；明细弹窗按 rdStart/rdEnd 过滤
+  if(!byMonth||(rdSelMonth&&dl2.indexOf(rdSelMonth)<0))rdSelMonth='';
+  var selMonth=rdSelMonth,selLabel=selMonth?rdMonthLabel(selMonth):'';
+  var statStart=startStr,statEnd=endStr;
+  if(selMonth){
+    var smLast=new Date(parseInt(selMonth.slice(0,4),10),parseInt(selMonth.slice(5),10),0).getDate();
+    statStart=selMonth+'-01';
+    statEnd=selMonth+'-'+String(smLast).padStart(2,'0');
+    if(statStart<startStr)statStart=startStr;
+    if(statEnd>endStr)statEnd=endStr;
+  }
+  rdStart=statStart;rdEnd=statEnd;
+  var recs=ad.records.filter(function(r){return r.date>=statStart&&r.date<=statEnd});
+  var exs=ad.exchanges.filter(function(e){return e.date>=statStart&&e.date<=statEnd});
   // 加分/扣分构成：手动记录按分类；答题奖励、打卡奖励单独成项；系统购买类（补签卡）不计入构成
   var catBy={},downBy={},quizPts=0,ckPts=0,blindPts=0;
   for(i=0;i<recs.length;i++){
-    var r0=recs[i],kk=keyOf(r0.date);
-    if(kk in netBy)netBy[kk]+=r0.score;
+    var r0=recs[i];
     if(r0.score>0){
       if(rdIsQuizReward(r0))quizPts+=r0.score; // 答题奖励单独成项（老流水无 itemId 也按名称识别）
       else if(rdIsCkReward(r0))ckPts+=r0.score; // 打卡奖励单独成项
@@ -964,15 +985,16 @@ function renderReport(){
     var hh=Math.max(3,Math.round(Math.abs(v)/maxAbs*100));
     var cls=v>0?' u':(v<0?' d':'');
     var bg=v===0?';background:var(--line)':'';
-    var tap=byMonth?'':' onclick="openRdDay(\''+dl2[i]+'\')"'; // 月聚合柱不可点开单日明细
-    chart+='<div class="rp-col"'+tap+' title="'+dl2[i]+' · '+(v>0?'+':'')+v+' 分"><i class="rp-bar'+cls+'" style="height:'+hh+'%'+bg+'"></i></div>';
+    var isSel=byMonth&&selMonth===dl2[i];
+    var tap=byMonth?' onclick="rdPickMonth(\''+dl2[i]+'\')"':' onclick="openRdDay(\''+dl2[i]+'\')"'; // 月聚合柱：点击选中/取消该月统计
+    chart+='<div class="rp-col'+(isSel?' sel':'')+'"'+tap+' title="'+dl2[i]+' · '+(v>0?'+':'')+v+' 分'+(byMonth?'（点击查看该月统计）':'')+'"><i class="rp-bar'+cls+'" style="height:'+hh+'%'+bg+'"></i></div>';
   }
   chart+='</div><div class="rp-x">';
   var step=(reportRange==='week'||byMonth)?1:Math.max(1,Math.ceil(dl2.length/8));
   for(i=0;i<dl2.length;i++){
     var show=(reportRange==='week')||byMonth||(i%step===0)||(i===dl2.length-1);
     var lab=byMonth?(parseInt(dl2[i].slice(5),10)+'月'):parseInt(dl2[i].split('-')[2],10);
-    chart+='<span class="rp-xl">'+(show?lab:'')+'</span>';
+    chart+='<span class="rp-xl'+(byMonth&&selMonth===dl2[i]?' sel':'')+'">'+(show?lab:'')+'</span>';
   }
   chart+='</div>';
   // —— 加分构成条：手动分类 + 答题奖励 + 打卡奖励 ——
@@ -1003,10 +1025,13 @@ function renderReport(){
       +'<span class="rp-val num" style="color:var(--red)">'+downsArr[i].p+'</span></div>';
   }
   if(!downHtml)downHtml='<div class="es" style="padding:16px 0"><div class="et">该时间段暂无扣分记录</div></div>';
-  // —— 刷题与打卡（累计口径）——
+  // —— 刷题与打卡：未选月份=累计口径；选中月份=当月答对/当月答题积分（错题/连续为当前状态）——
   var ans=0,ansPts=0;
   for(i=0;i<ad.records.length;i++){
-    if(ad.records[i].itemId==='quiz_reward'){ans++;ansPts+=ad.records[i].score}
+    var rq=ad.records[i];
+    if(rq.itemId!=='quiz_reward')continue;
+    if(selMonth&&(rq.date<statStart||rq.date>statEnd))continue;
+    ans++;ansPts+=rq.score;
   }
   var wrongN=rdWrongVisibleCount(); // 孩子端读桶、家长端读本机键；遍历已有 bankIds 计数，不依赖题库加载
   var stk=(ad.quizStreak&&ad.quizStreak.count)||0;
@@ -1018,16 +1043,18 @@ function renderReport(){
     (sessionRole==='kid'?kidAchieveCard():'')
     +'<div class="sec" style="margin-top:16px"><div class="sec-h"><div class="st-t">'+(byMonth?'每月净积分':'每日净积分')+' · '+startStr.replace(/-/g,'/')+' ~ '+endStr.replace(/-/g,'/')+'</div></div>'
     +chart
-    +'<div class="rp-lg"><span class="rp-li"><i class="rp-bar u" style="width:10px;height:10px"></i>净加分</span><span class="rp-li"><i class="rp-bar d" style="width:10px;height:10px"></i>净扣分</span></div></div>'
-    +'<div class="sec"><div class="sec-h"><div class="st-t">加分构成</div></div><div class="rp-cats">'+catHtml+'</div></div>'
-    +'<div class="sec"><div class="sec-h"><div class="st-t">扣分构成</div></div><div class="rp-cats">'+downHtml+'</div></div>'
-    +'<div class="sec"><div class="sec-h"><div class="st-t">刷题与打卡（累计，点击查看明细）</div></div><div class="qs rp-grid">'
-      +'<div class="sc rp-tap" onclick="openRdQuiz()"><div class="sv num">'+ans+'</div><div class="sl">累计答对</div></div>'
-      +'<div class="sc rp-tap" onclick="openRdQuiz()"><div class="sv num">'+ansPts+'</div><div class="sl">答题积分</div></div>'
+    +'<div class="rp-lg"><span class="rp-li"><i class="rp-bar u" style="width:10px;height:10px"></i>净加分</span><span class="rp-li"><i class="rp-bar d" style="width:10px;height:10px"></i>净扣分</span>'
+    +(byMonth?'<span class="rp-monthtip'+(selMonth?' on':'')+'">'+(selMonth?('已选 '+selLabel+' · 再点该月取消'):'点击月份柱查看该月统计')+'</span>':'')
+    +'</div></div>'
+    +'<div class="sec"><div class="sec-h"><div class="st-t">加分构成'+(selLabel?' · '+selLabel:'')+'</div></div><div class="rp-cats">'+catHtml+'</div></div>'
+    +'<div class="sec"><div class="sec-h"><div class="st-t">扣分构成'+(selLabel?' · '+selLabel:'')+'</div></div><div class="rp-cats">'+downHtml+'</div></div>'
+    +'<div class="sec"><div class="sec-h"><div class="st-t">刷题与打卡'+(selLabel?' · '+selLabel+'（点击查看明细）':'（累计，点击查看明细）')+'</div></div><div class="qs rp-grid">'
+      +'<div class="sc rp-tap" onclick="openRdQuiz()"><div class="sv num">'+ans+'</div><div class="sl">'+(selMonth?'当月答对':'累计答对')+'</div></div>'
+      +'<div class="sc rp-tap" onclick="openRdQuiz()"><div class="sv num">'+ansPts+'</div><div class="sl">'+(selMonth?'当月答题积分':'答题积分')+'</div></div>'
       +'<div class="sc rp-tap" onclick="openRdWrong()"><div class="sv num">'+wrongN+'</div><div class="sl">待复习错题</div></div>'
       +'<div class="sc rp-tap" onclick="openRdStreak()"><div class="sv num">'+stk+'</div><div class="sl">连续'+(best?' / 最佳'+best:'')+'</div></div>'
     +'</div></div>'
-    +'<div class="sec"><div class="sec-h"><div class="st-t">兑换（所选范围，点击查看明细）</div></div><div class="qs" style="padding:0">'
+    +'<div class="sec"><div class="sec-h"><div class="st-t">兑换（'+(selLabel||'所选范围')+'，点击查看明细）</div></div><div class="qs" style="padding:0">'
       +'<div class="sc rp-tap" onclick="openRdEx()"><div class="sv num">'+exs.length+'</div><div class="sl">兑换次数</div></div>'
       +'<div class="sc rp-tap" onclick="openRdEx()"><div class="sv num">'+exCost+'</div><div class="sl">消耗积分</div></div>'
     +'</div></div>';
@@ -1108,12 +1135,16 @@ function openRdCatD(cat){
 // 答题积分明细：全部 quiz_reward 流水（累计口径）
 function openRdQuiz(){
   if(!ad)return; // 报告明细家长/孩子均可查看（只读，行内无编辑入口）
-  var recs=ad.records.filter(function(r){return r.itemId==='quiz_reward'});
+  var inMonth=!!rdSelMonth&&rdSelMonth===rdStart.slice(0,7); // 选中月份：只列该月答题积分
+  var recs=ad.records.filter(function(r){
+    if(r.itemId!=='quiz_reward')return false;
+    return !inMonth||(r.date>=rdStart&&r.date<=rdEndDate());
+  });
   rdSortDesc(recs);
   var h='';
-  if(!recs.length)h='<div class="es" style="padding:24px 0">'+esBricks()+'<div class="et">还没有答题积分记录</div></div>';
+  if(!recs.length)h='<div class="es" style="padding:24px 0">'+esBricks()+'<div class="et">'+(inMonth?'该月暂无答题积分记录':'还没有答题积分记录')+'</div></div>';
   for(var i=0;i<recs.length;i++)h+=renderRecord(recs[i],'',true);
-  rdShow('答题积分明细（累计 '+recs.length+' 次）',h);
+  rdShow(inMonth?('答题积分明细 · '+rdMonthLabel(rdSelMonth)+'（'+recs.length+' 次）'):('答题积分明细（累计 '+recs.length+' 次）'),h);
 }
 // —— 报告侧错题数据源：家长端=本机账号键（qzAccStore，随刷题实时落盘）；孩子端=账号桶只读字段
 //（孩子端 syncPull 已拉到桶 quizWrong/quizExcluded/quizWrongMeta，但本机无 sp_quiz__ 键，直接读桶）
@@ -1205,7 +1236,11 @@ function openRdWrong(){
 // 打卡积分明细：里程碑奖励 + 补签卡购买流水
 function openRdStreak(){
   if(!ad)return; // 报告明细家长/孩子均可查看（只读，行内无编辑入口）
-  var recs=ad.records.filter(function(r){return r.itemId==='quiz_streak_reward'||r.itemId==='quiz_card_buy'});
+  var inMonth=!!rdSelMonth&&rdSelMonth===rdStart.slice(0,7); // 选中月份：只列该月打卡相关流水
+  var recs=ad.records.filter(function(r){
+    if(r.itemId!=='quiz_streak_reward'&&r.itemId!=='quiz_card_buy')return false;
+    return !inMonth||(r.date>=rdStart&&r.date<=rdEndDate());
+  });
   recs.sort(function(a,b){return (b.timestamp||0)-(a.timestamp||0)});
   var s=(ad.quizStreak&&ad.quizStreak.count)||0;
   var best=(ad.quizStreak&&ad.quizStreak.best)||0;
