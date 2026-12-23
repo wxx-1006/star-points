@@ -9,7 +9,7 @@
 <title>赚星账本</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='8' y='36' width='84' height='56' rx='14' fill='%231F5FBF'/><circle cx='34' cy='36' r='13' fill='%231F5FBF'/><circle cx='66' cy='36' r='13' fill='%231F5FBF'/></svg>">
-<link rel="stylesheet" href="style.css?v=1.8.3">
+<link rel="stylesheet" href="style.css?v=1.8.4">
 </head>
 <body>
 
@@ -98,6 +98,36 @@
     <div class="ml-header"><div class="ml-title">孩子端可见练习</div><button class="ml-close" onclick="fxVisClose()">✕</button></div>
     <div class="ml-body" id="fxVisBody"></div>
     <div class="ml-body" style="padding-top:0"><button class="bn bn-p" style="width:100%" onclick="fxVisSave()">保存</button></div>
+  </div>
+</div>
+
+<!-- 娱乐（早餐转盘）：选项存账号桶 funPool，随 cfgAt 跨设备同步；家长端编辑选项，孩子端只读可直接转 -->
+<div class="pg" id="p-fun">
+  <div class="fw-wrap">
+    <div class="fw-head">
+      <div class="fw-title">今天早餐吃什么</div>
+      <div class="fw-sub" id="fwSub">转一转，早餐不纠结</div>
+    </div>
+    <div class="fw-stage">
+      <div class="fw-pointer" aria-hidden="true"></div>
+      <div class="fw-wheel" id="fwWheel"></div>
+      <button class="fw-hub" id="fwSpin" type="button" onclick="funSpin()" aria-label="开始转动转盘">开始</button>
+    </div>
+    <div class="fw-res idle" id="fwRes" aria-live="polite"></div>
+  </div>
+  <div class="sec">
+    <div class="fw-card">
+      <div class="fw-opt-h">
+        <span class="fw-opt-t">早餐选项</span>
+        <button type="button" class="fw-link" id="fwResetBtn" onclick="funResetPool()">恢复默认</button>
+      </div>
+      <div id="fwOpts"></div>
+      <div class="fw-add" id="fwAddRow">
+        <input type="text" id="fwInput" maxlength="8" placeholder="输入选项，如：小笼包" onkeydown="funInputKey(event)">
+        <button type="button" onclick="funAddOption()">添加</button>
+      </div>
+      <div class="fw-kid-tip" id="fwKidTip" style="display:none">早餐选项由家长设置，你可以直接转盘抽今天吃什么</div>
+    </div>
   </div>
 </div>
 
@@ -254,12 +284,13 @@
 
 <!-- Tab Bar（家长端） -->
 <div class="tb" id="tbMain">
-  <div class="ti on" onclick="st('home')"><span class="t-ico"><span class="tico-brick" aria-hidden="true"></span></span><span class="tl">首页</span></div>
-  <div class="ti" onclick="st('records')"><span class="t-ico"><span class="tico-list" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="tl">记录</span></div>
-  <div class="ti" onclick="st('checkin')"><span class="t-ico"><span class="tico-quiz" aria-hidden="true"></span></span><span class="tl">打卡</span></div>
-  <div class="ti" id="tabFocus" onclick="st('focus')"><span class="t-ico"><span class="tico-quiz" aria-hidden="true"></span></span><span class="tl">专注</span></div>
-  <div class="ti" id="tabReport" onclick="st('report')"><span class="t-ico"><span class="tico-chart" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="tl">报告</span></div>
-  <div class="ti" id="tabSettings" onclick="st('settings')"><span class="t-ico"><span class="tico-sliders" aria-hidden="true"><i></i><i></i></span></span><span class="tl">设置</span></div>
+  <div class="ti on" data-tab="home" onclick="st('home')"><span class="t-ico"><span class="tico-brick" aria-hidden="true"></span></span><span class="tl">首页</span></div>
+  <div class="ti" data-tab="records" onclick="st('records')"><span class="t-ico"><span class="tico-list" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="tl">记录</span></div>
+  <div class="ti" data-tab="checkin" onclick="st('checkin')"><span class="t-ico"><span class="tico-quiz" aria-hidden="true"></span></span><span class="tl">打卡</span></div>
+  <div class="ti" id="tabFocus" data-tab="focus" onclick="st('focus')"><span class="t-ico"><span class="tico-quiz" aria-hidden="true"></span></span><span class="tl">专注</span></div>
+  <div class="ti" id="tabFun" data-tab="fun" onclick="st('fun')"><span class="t-ico"><span class="tico-fun" aria-hidden="true"><i></i><i></i></span></span><span class="tl">娱乐</span></div>
+  <div class="ti" id="tabReport" data-tab="report" onclick="st('report')"><span class="t-ico"><span class="tico-chart" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="tl">报告</span></div>
+  <div class="ti" id="tabSettings" data-tab="settings" onclick="st('settings')"><span class="t-ico"><span class="tico-sliders" aria-hidden="true"><i></i><i></i></span></span><span class="tl">设置</span></div>
 </div>
 
 <!-- Tab Bar（孩子端轻量导航：记录/商城/打卡/专注/报告，applyRoleUI 切换显隐） -->
@@ -268,6 +299,7 @@
   <div class="ti" id="kt-shop" onclick="st('shop')"><span class="t-ico"><span class="tico-brick" aria-hidden="true"></span></span><span class="tl">商城</span></div>
   <div class="ti" id="kt-checkin" onclick="st('checkin')"><span class="t-ico"><span class="tico-quiz" aria-hidden="true"></span></span><span class="tl">打卡</span></div>
   <div class="ti" id="kt-focus" onclick="st('focus')"><span class="t-ico"><span class="tico-quiz" aria-hidden="true"></span></span><span class="tl">专注</span></div>
+  <div class="ti" id="kt-fun" onclick="st('fun')"><span class="t-ico"><span class="tico-fun" aria-hidden="true"><i></i><i></i></span></span><span class="tl">娱乐</span></div>
   <div class="ti" id="kt-report" onclick="st('report')"><span class="t-ico"><span class="tico-chart" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="tl">报告</span></div>
 </div>
 
@@ -586,12 +618,13 @@
 
 <!-- ?v= 版本号：GitHub Pages 的静态资源默认缓存 10 分钟，改了代码不换版本号，
      手机/平板会继续跑旧 JS（表现为「改了半天没生效、问题反复」）。每次发版把 v 往上加一位。 -->
-<script src="quiz.js?v=1.8.3"></script>
-<script src="core.js?v=1.8.3"></script>
-<script src="sync.js?v=1.8.3"></script>
-<script src="ledger.js?v=1.8.3"></script>
-<script src="checkin.js?v=1.8.3"></script>
-<script src="focus-sync.js?v=1.8.3"></script>
+<script src="quiz.js?v=1.8.4"></script>
+<script src="core.js?v=1.8.4"></script>
+<script src="sync.js?v=1.8.4"></script>
+<script src="ledger.js?v=1.8.4"></script>
+<script src="checkin.js?v=1.8.4"></script>
+<script src="focus-sync.js?v=1.8.4"></script>
+<script src="fun.js?v=1.8.4"></script>
 <script>
 // 初始化：检查登录状态（孩子会话优先，其次家长会话）
 (function init(){

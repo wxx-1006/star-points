@@ -54,7 +54,7 @@ function rdSumScore(d){ // 总分唯一口径：Σrecords.score − Σexchanges.
 var gCfgSnap='';
 function sd(d){if(sessionRole==='kid')return;var phone=currentUser;if(!phone)return;
   try{
-    var confNow=JSON.stringify([d.wish||null,d.shopItems||null,d.upItems||null,d.downItems||null,d.ckBlindPool||null]);
+    var confNow=JSON.stringify([d.wish||null,d.shopItems||null,d.upItems||null,d.downItems||null,d.ckBlindPool||null,d.funPool||null]);
     if(gCfgSnap&&gCfgSnap!==confNow)d.cfgAt=Date.now(); /* 配置变更打时间戳：多设备合并时据此取新侧 */
     gCfgSnap=confNow;
   }catch(e){}
@@ -923,10 +923,11 @@ var dpSelectedEnd=null;
 
 function st(tab){
   if(sessionRole==='kid'){
-    // 孩子端页签：记录 / 商城 / 打卡 / 专注 / 报告（刷题仍仅家长端开放，孩子端无入口，此处双保险拦截）
+    // 孩子端页签：记录 / 商城 / 打卡 / 专注 / 娱乐 / 报告（刷题仍仅家长端开放，孩子端无入口，此处双保险拦截）
     if(tab==='quiz')return;
-    if(tab!=='records'&&tab!=='shop'&&tab!=='checkin'&&tab!=='focus'&&tab!=='report')return;
+    if(tab!=='records'&&tab!=='shop'&&tab!=='checkin'&&tab!=='focus'&&tab!=='fun'&&tab!=='report')return;
     if(tab==='focus')fxShow(); /* 不 return：继续走下方面板切换与页签高亮 */
+    if(tab==='fun')funShow();
     var pages=document.querySelectorAll('.pg');
     for(var i=0;i<pages.length;i++) pages[i].classList.remove('on');
     document.getElementById('p-'+tab).classList.add('on');
@@ -951,13 +952,15 @@ function st(tab){
   if(tab==='checkin'){ckPullAt=0;ckReconcileAwards();ckShow();} // 打卡页：强制拉取最新状态 + 自愈补积分（超时重置+必打卡结算在云端合并后的回调里执行）
   if(tab==='focus'){fxShow();}
   if(tab==='quiz')qzShow();
+  if(tab==='fun')funShow(); // 娱乐页：早餐转盘
   if(tab==='report')renderReport(); // 报告页：先按当前内存数据渲染，拉取完成后刷新
   var pages=document.querySelectorAll('.pg');
   for(var i=0;i<pages.length;i++) pages[i].classList.remove('on');
   var tabs=document.querySelectorAll('.ti');
   for(var i=0;i<tabs.length;i++) tabs[i].classList.remove('on');
   document.getElementById('p-'+tab).classList.add('on');
-  document.querySelector('.tb .ti:nth-child('+({'home':1,'records':2,'checkin':3,'focus':4,'report':5,'settings':6}[tab]||1)+')').classList.add('on');
+  var tabEl=document.querySelector('#tbMain .ti[data-tab="'+tab+'"]');
+  if(tabEl)tabEl.classList.add('on');
   curTab=tab;
   // 切换页签时同步
   if(currentUser){
@@ -983,5 +986,6 @@ function render(){
   renderSettings();
   // 孩子端商城页在屏时，跟随数据刷新总积分与奖励列表
   if(sessionRole==='kid'&&curTab==='shop')renderShopKid();
+  if(curTab==='fun'&&typeof funRender==='function')funRender(); // 娱乐页：同步/配置变化后刷新转盘选项
   renderKidGoal();
 }

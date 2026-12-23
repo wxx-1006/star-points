@@ -121,7 +121,7 @@ function mergeAccountData(loc,rem,mode){ // mode='pull' 时配置时间戳相同
   if(before!==after)changed=true;
   // —— 配置类字段（记分项/兑换项/愿望/盲盒周标记）：此前完全没合并，导致"手机设了平板看不到、盲盒能重复抽" ——
   //    规则：按配置最后修改时间 cfgAt 取较新的一侧整块覆盖（配置是"谁最后改谁说了算"，不做逐项并集）
-  var CONF_KEYS=['wish','shopItems','upItems','downItems','ckBlindPool'];
+  var CONF_KEYS=['wish','shopItems','upItems','downItems','ckBlindPool','funPool'];
   var lAt=m.cfgAt||0, rAt=rem.cfgAt||0;
   /* 老数据（v1.5.7 之前）保存配置不写 cfgAt，两侧都是 0：拉取时以云端为准（云端即最后一次成功保存的版本），
      推送时保持本地（避免旧设备刚改完就被云端旧配置顶回去）。只有真正“本地更新”才靠时间戳赢。 */
@@ -138,6 +138,9 @@ function mergeAccountData(loc,rem,mode){ // mode='pull' 时配置时间戳相同
   }else if(m.ckBlindPool===undefined&&rem.ckBlindPool!==undefined){
     /* 本地完全没有奖池（从未保存过）而云端有：直接补采，避免停在默认 3 项 */
     try{m.ckBlindPool=JSON.parse(JSON.stringify(rem.ckBlindPool));changed=true}catch(e){}
+  }else if(m.funPool===undefined&&rem.funPool!==undefined){
+    /* 同理：本机从未改过早餐选项而云端已配置 → 补采云端选项 */
+    try{m.funPool=JSON.parse(JSON.stringify(rem.funPool));changed=true}catch(e){}
   }
   /* 盲盒「本周已抽」标记：周编号单调递增，一律取更大者（防多设备各抽一次） */
   if(rem.ckBlindWeek&&(!m.ckBlindWeek||rem.ckBlindWeek>m.ckBlindWeek)){m.ckBlindWeek=rem.ckBlindWeek;changed=true}
