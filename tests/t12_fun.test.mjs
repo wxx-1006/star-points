@@ -273,3 +273,53 @@ test('配置同步：早餐选项随 cfgAt 取较新一侧，本机从未配置�
   const fill = w.mergeAccountData(mk({}), mk({ funPool: ['煎饼', '豆浆'] }), 'pull');
   assert.deepEqual(arr(fill.data.funPool), ['煎饼', '豆浆'], '本机无 funPool 字段时补采云端');
 });
+
+test('家长端批量添加：逗号（中英文）/顿号/分号分隔一次拆成多个选项，自动去重截断并遵守上限', async () => {
+  const html = (await import('fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('多个用逗号隔开'), '输入框提示可用逗号一次输入多个');
+  assert.ok(/id="fwInput"[^>]*maxlength="120"/.test(html), '输入框长度放宽，允许一次输入多个选项');
+
+  const w = await parent({ funPool: ['包子'] });
+  const inp = w.document.getElementById('fwInput');
+  /* 中英文逗号、顿号、分号、首尾空格混合输入；重复项与已有项跳过 */
+  inp.value = ' 豆浆，油条, 小笼包、煎饼果子;包子;豆浆 ';
+  w.funAddOption();
+  assert.deepEqual(arr(w.ad.funPool), ['包子', '豆浆', '油条', '小笼包', '煎饼果子'], '按分隔符拆成多个选项并去重去空格');
+  assert.equal(inp.value, '', '提交后清空输入框');
+  assert.ok(w.document.getElementById('fwWheel').innerHTML.includes('小笼包'), '新选项立即上转盘');
+  assert.ok(w.document.getElementById('fwSub').textContent.includes('5 个选项'), '副标题选项数同步');
+  assert.ok(JSON.parse(w.localStorage.getItem(w.userKey(PHONE))).funPool.includes('煎饼果子'), '批量结果已落盘同步');
+
+  /* 回车键同样触发批量添加（输入法组合中不触发） */
+  inp.value = '馄饨,肉包';
+  w.funInputKey({ key: 'Enter', isComposing: true, keyCode: 229 });
+  assert.equal(w.ad.funPool.length, 5, '输入法组合中的回车不提交');
+  w.funInputKey({ key: 'Enter', preventDefault() {} });
+  assert.deepEqual(arr(w.ad.funPool).slice(-2), ['馄饨', '肉包'], '回车触发批量添加');
+
+  /* 单个选项仍截断为 8 个字 */
+  inp.value = '超长早餐选项名称八个字,烧麦';
+  w.funAddOption();
+  assert.ok(w.ad.funPool.includes('超长早餐选项名称') && w.ad.funPool.includes('烧麦'), '批量中每项各自截断 8 字');
+
+  /* 仅分隔符 / 空白：不添加并提示 */
+  inp.value = ' , ，、; ';
+  w.funAddOption();
+  assert.equal(w.ad.funPool.length, 9, '全是分隔符时不添加');
+  assert.ok(toastText(w).includes('请输入早餐选项'));
+
+  /* 超出上限：能加的加满，其余忽略并提示已添加数量 */
+  const many = Array.from({ length: 11 }, (_, i) => '食物' + i);
+  const w2 = await parent({ funPool: many });
+  w2.document.getElementById('fwInput').value = '甲,乙,丙';
+  w2.funAddOption();
+  assert.equal(w2.ad.funPool.length, 12, '批量添加不超过 12 个上限');
+  assert.ok(w2.ad.funPool.includes('甲') && !w2.ad.funPool.includes('乙'), '只加满剩余名额');
+  assert.ok(toastText(w2).includes('已添加 1 个') && toastText(w2).includes('最多 12 个'), '超上限时提示已添加数量');
+
+  /* 孩子端仍被拦截 */
+  const k = await kid({ funPool: ['包子'] });
+  k.document.getElementById('fwInput').value = '油条,豆浆';
+  k.funAddOption();
+  assert.deepEqual(arr(k.ad.funPool), ['包子'], '孩子端批量添加同样被拦截');
+});

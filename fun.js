@@ -206,17 +206,36 @@ function funInputKey(e){
   if(e.preventDefault)e.preventDefault();
   funAddOption();
 }
+/* 批量输入拆分：中英文逗号、顿号、分号、换行都当分隔符（家长一次配多个选项用） */
+function funSplitInput(raw){
+  var parts=String(raw||'').split(/[，,、;；\n\r]+/),out=[];
+  for(var i=0;i<parts.length;i++){
+    var v=parts[i].replace(/^\s+|\s+$/g,'');
+    if(v)out.push(v);
+  }
+  return out;
+}
 function funAddOption(){
   if(sessionRole!=='parent'){toast('早餐选项由家长设置','err');return false}
   var inp=document.getElementById('fwInput');
   if(!inp)return false;
-  var name=String(inp.value||'').replace(/^\s+|\s+$/g,'').slice(0,8);
-  if(!name){toast('请输入早餐选项','err');return false}
-  var pool=funOpts();
-  if(pool.indexOf(name)>=0){toast('已经有这个选项了','err');return false}
-  if(pool.length>=FUN_MAX){toast('最多 '+FUN_MAX+' 个选项，太多转盘看不清','err');return false}
-  pool.push(name);
+  var names=funSplitInput(inp.value);
+  if(!names.length){toast('请输入早餐选项','err');return false}
+  var pool=funOpts(),added=0,dup=0,over=0,i;
+  for(i=0;i<names.length;i++){
+    var name=names[i].slice(0,8); // 单个选项最多 8 个字，与原有规则一致
+    if(!name)continue;
+    if(pool.indexOf(name)>=0){dup++;continue}
+    if(pool.length>=FUN_MAX){over++;continue}
+    pool.push(name);added++;
+  }
+  if(!added){
+    if(over)toast('最多 '+FUN_MAX+' 个选项，太多转盘看不清','err');
+    else toast('已经有这个选项了','err');
+    return false;
+  }
   inp.value='';
+  if(over)toast('已添加 '+added+' 个，最多 '+FUN_MAX+' 个选项');
   return funSavePool(pool);
 }
 function funRemoveOption(i){
