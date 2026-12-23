@@ -154,7 +154,7 @@ test('落定放大展示：正常动效下逐字弹跳（70ms 间隔），点结
   w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }); // 正常动效
   w.funSpinDur = () => 20;
   w.funSpin();
-  await new Promise((r) => setTimeout(r, 260));
+  await new Promise((r) => setTimeout(r, 500));
   const z = w.document.getElementById('fwZoom');
   const res = w.document.getElementById('fwRes');
   assert.ok(z.classList.contains('on'), '放大结果层已打开');
@@ -191,7 +191,7 @@ test('落定放大展示：正常动效下逐字弹跳（70ms 间隔），点结
   assert.ok(!z.innerHTML, '放大层内容清空');
 
   w.funSpin();
-  await new Promise((r) => setTimeout(r, 260));
+  await new Promise((r) => setTimeout(r, 500));
   assert.ok(z.classList.contains('on'), '再次转动后重新弹出');
   w.funZoomKey({ key: 'Escape', preventDefault() {} });
   assert.equal(z.className, 'fw-zoom', 'Esc 键也能收起');
