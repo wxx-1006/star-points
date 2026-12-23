@@ -39,6 +39,8 @@ test('娱乐页签入口：家长端与孩子端都有，切过去显示早餐�
   assert.ok(html.includes('id="tabFun"') && html.includes('data-tab="fun"'), '家长端有娱乐页签');
   assert.ok(html.includes('id="kt-fun"'), '孩子端有娱乐页签');
   assert.ok(html.includes('id="p-fun"'), '有娱乐页面容器');
+  assert.ok(html.includes('<div class="fw-title">明天早饭吃什么</div>'), '标题为「明天早饭吃什么」');
+  assert.ok(!html.includes('今天早餐吃什么'), '不再出现旧标题');
 
   const w = await parent();
   w.st('fun');
@@ -132,14 +134,15 @@ test('转盘落点：指针停在选中扇区范围内，结果区显示抽中�
     const k = w.funLastIdx;
     assert.ok(k >= 0 && k < n, '抽中有效下标');
     assert.equal(w.funLast, w.funOpts()[k], '结果名与下标一致');
-    assert.ok(w.document.getElementById('fwRes').textContent.includes('今天就吃'));
+    assert.ok(w.document.getElementById('fwRes').textContent.includes('明天就吃'));
     assert.ok(w.document.getElementById('fwRes').textContent.includes(w.funLast));
     /* 落定后放大展示（本测试开启了减动效：整句静态显示、不拆字弹跳） */
     const zoom = w.document.getElementById('fwZoom');
-    assert.ok(zoom.classList.contains('on'), '落定后显示放大结果层');
-    assert.ok(zoom.parentNode.classList.contains('zoom-on'), '转盘压暗后退');
+    assert.ok(zoom.classList.contains('on'), '落定后在下方显示放大结果');
+    assert.ok(zoom.previousElementSibling === w.document.getElementById('fwRes'), '放大结果紧跟在结果区下方（转盘之下）');
+    assert.ok(!zoom.closest('.fw-stage'), '放大结果不再覆盖在转盘内');
     assert.equal(zoom.querySelectorAll('.fw-zoom-ch').length, 0, '减动效时不逐字弹跳');
-    assert.ok(zoom.textContent.includes('今天就吃') && zoom.textContent.includes(w.funLast));
+    assert.ok(zoom.textContent.includes('明天就吃') && zoom.textContent.includes(w.funLast));
     assert.ok(w.document.getElementById('fwRes').classList.contains('ghost'), '小结果卡暂时隐藏避免重复');
     /* 扇区 k 的中心经旋转后应落在正上方（-90°/270°）且不偏出扇区 */
     const r = ((w.funRot % 360) + 360) % 360;
@@ -157,8 +160,8 @@ test('落定放大展示：正常动效下逐字弹跳（70ms 间隔），点结
   await new Promise((r) => setTimeout(r, 500));
   const z = w.document.getElementById('fwZoom');
   const res = w.document.getElementById('fwRes');
-  assert.ok(z.classList.contains('on'), '放大结果层已打开');
-  assert.ok(z.parentNode.classList.contains('zoom-on'), '转盘压暗');
+  assert.ok(z.classList.contains('on'), '放大结果已打开');
+  assert.ok(!z.closest('.fw-stage'), '放大结果显示在转盘下方');
   const name = w.funLast;
   const chars = Array.from(z.querySelectorAll('.fw-zoom-ch'));
   assert.equal(chars.length, Array.from(name).length, '结果每个字符（含空格/加号）各一个弹跳元素');
@@ -166,19 +169,20 @@ test('落定放大展示：正常动效下逐字弹跳（70ms 间隔），点结
   const delays = chars.map((c) => parseInt(c.style.animationDelay, 10));
   assert.equal(delays[0], 120, '首字延迟 120ms');
   for (let i = 1; i < delays.length; i++) assert.equal(delays[i] - delays[i - 1], 70, '相邻两字间隔 70ms');
-  assert.ok(z.textContent.includes('今天就吃'));
+  assert.ok(z.textContent.includes('明天就吃'));
   const visLen = Array.from(name).filter((c) => c !== ' ').length;
   const expBucket = visLen <= 4 ? 's4' : visLen === 5 ? 's5' : visLen === 6 ? 's6' : visLen === 7 ? 's7' : 's8';
   assert.ok(z.querySelector('.fw-zoom-v').classList.contains(expBucket), '按结果字数选用对应字号档 ' + expBucket);
   assert.ok(res.classList.contains('ghost'), '下方小结果卡隐藏');
 
   const css = (await import('fs')).readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  assert.ok(css.includes('.fw-stage.zoom-on .fw-wheel') && css.includes('.fw-zoom.on{display:flex'), '放大层与转盘压暗样式已定义');
+  assert.ok(!css.includes('.fw-stage.zoom-on') && !css.includes('fwVeilIn'), '不再压暗/遮挡转盘');
+  assert.ok(css.includes('.fw-zoom{display:none;margin:14px auto 0') && css.includes('.fw-zoom.on{display:block'), '放大结果在转盘下方按文档流展示');
   assert.ok(css.includes('@keyframes fwChPop') && css.includes('.fw-zoom-ch{'), '逐字弹跳关键帧已定义');
   assert.ok(css.includes('.fw-zoom-v{') && css.includes('color:var(--primary-deep)'), '放大结果沿用主色深字');
   const cardCss = css.match(/\.fw-zoom-card\{[^}]*\}/);
   assert.ok(cardCss && cardCss[0].includes('background:var(--primary-mid)') && !cardCss[0].includes('background:var(--card)'), '放大框为浅蓝底而不是白底');
-  assert.ok(cardCss[0].includes('width:84%') && cardCss[0].includes('height:43%'), '放大框为内切于转盘圆内的扁平矩形');
+  assert.ok(cardCss[0].includes('width:100%') && !cardCss[0].includes('height:'), '放大框在下方通栏展示，不再受转盘内切尺寸约束');
   assert.ok(!css.includes('.fw-zoom-ch.sp{width:.22em;font-size:16px'), '空格/加号字号随结果字号缩放');
   assert.ok(css.includes('clamp(23px,7.5vw,30px)'), '长结果字号随屏宽自适应');
   assert.ok(css.includes('.fw-zoom-v.s4{font-size:clamp(30px,9.5vw,40px)}'), '短结果（≤4字）字号放大到 40px');

@@ -1,4 +1,4 @@
-/* ===== 娱乐页签：早餐转盘（今天吃什么） =====
+/* ===== 娱乐页签：早餐转盘（明天早饭吃什么） =====
    选项存账号桶 funPool，随 cfgAt 配置时间戳跨设备同步（sync.js CONF_KEYS）；
    家长端可编辑选项，孩子端只读选项、可直接转盘。
    转盘用内联 SVG 画扇区（无图片、无第三方库），旋转只改 transform，低刺激无闪烁。 */
@@ -92,17 +92,17 @@ function funShowResult(win){
   if(!res)return;
   if(win){
     res.className='fw-res show';
-    res.innerHTML='<div class="fw-res-l">今天就吃</div><div class="fw-res-v">'+escHtml(win)+'</div>';
+    res.innerHTML='<div class="fw-res-l">明天就吃</div><div class="fw-res-v">'+escHtml(win)+'</div>';
     return;
   }
   var pool=funOpts();
   res.className='fw-res idle';
   var kid=sessionRole==='kid';
-  res.innerHTML=pool.length>=2?'点中间「开始」，交给转盘决定今天吃什么'
+  res.innerHTML=pool.length>=2?'点中间「开始」，交给转盘决定明天吃什么'
     :(pool.length?(kid?'等家长再添加 1 个选项就可以转啦':'再添加 1 个选项就可以转啦')
       :(kid?'请家长先添加早餐选项':'先在下方添加 2 个以上选项'));
 }
-/* 落定放大展示（逐字弹跳）：转盘压暗后退，结果卡在盘心居中放大；
+/* 落定放大展示（逐字弹跳）：结果显示在转盘下方并放大（转盘保持可见）；
    结果每个字依次弹出（间隔 70ms），点结果或按 Enter/空格/Esc 收起回到小结果卡；
    系统开启「减少动态效果」时不拆字、不弹跳，直接静态显示放大结果。 */
 function funZoomSize(win){
@@ -114,7 +114,7 @@ function funZoomSize(win){
   return 's8';
 }
 function funZoomHtml(win){
-  var label='<div class="fw-zoom-l">今天就吃</div>';
+  var label='<div class="fw-zoom-l">明天就吃</div>';
   var vcls='fw-zoom-v '+funZoomSize(win);
   if(funReduceMotion()){
     return '<div class="fw-zoom-card">'+label+'<div class="'+vcls+'">'+escHtml(win)+'</div></div>';
@@ -133,15 +133,11 @@ function funZoomHtml(win){
 function funOpenZoom(win){
   var z=document.getElementById('fwZoom');
   if(!z)return;
-  var wheel=document.getElementById('fwWheel');
-  if(wheel)wheel.style.transition='scale .28s ease, opacity .28s ease';
   z.innerHTML=funZoomHtml(win);
-  z.setAttribute('aria-label','今天就吃 '+win+'，点击关闭');
+  z.setAttribute('aria-label','明天就吃 '+win+'，点击收起');
   z.className='fw-zoom on';
-  var stage=z.parentNode;
-  if(stage&&stage.classList)stage.classList.add('zoom-on');
   var res=document.getElementById('fwRes');
-  if(res)res.className='fw-res show ghost';
+  if(res)res.className='fw-res show ghost'; // 小结果卡暂隐藏，避免与下方放大结果重复
   try{z.focus({preventScroll:true})}catch(e){}
 }
 function funZoomClear(){
@@ -149,16 +145,12 @@ function funZoomClear(){
   if(!z)return;
   z.className='fw-zoom';
   z.innerHTML='';
-  var stage=z.parentNode;
-  if(stage&&stage.classList)stage.classList.remove('zoom-on');
   var res=document.getElementById('fwRes');
   if(res&&res.className.indexOf('ghost')>=0)res.className='fw-res show';
 }
 function funCloseZoom(){
   var z=document.getElementById('fwZoom');
   if(!z||z.className.indexOf('on')<0)return;
-  var wheel=document.getElementById('fwWheel');
-  if(wheel)wheel.style.transition='scale .2s ease, opacity .2s ease';
   funZoomClear();
 }
 function funZoomKey(e){

@@ -718,14 +718,12 @@ body.kid-mode{padding-bottom:72px}
 .fw-res-l{font:var(--f-cap);color:var(--ink2)}
 .fw-res.show .fw-res-l{color:var(--primary-deep)}
 .fw-res-v{font:800 22px/1.3 var(--ff);color:var(--primary-deep);word-break:break-all}
-/* 落定放大展示：转盘压暗后退，结果卡居中，结果逐字弹跳（选中风格 E） */
-.fw-stage.zoom-on .fw-wheel{scale:.86;opacity:.38}
-.fw-stage.zoom-on .fw-pointer,.fw-stage.zoom-on .fw-hub{opacity:.22;pointer-events:none}
-.fw-res.ghost{visibility:hidden}
-.fw-zoom{position:absolute;inset:0;z-index:5;display:none;align-items:center;justify-content:center;border-radius:50%;background:var(--overlay);cursor:pointer;overflow:visible}
-.fw-zoom.on{display:flex;animation:fwVeilIn .22s ease-out both}
+/* 落定放大展示：结果显示在转盘下方（逐字弹跳），转盘保持可见不遮挡 */
+.fw-res.ghost{display:none}
+.fw-zoom{display:none;margin:14px auto 0;width:100%;max-width:420px;cursor:pointer}
+.fw-zoom.on{display:block;animation:fwCardIn .24s ease-out both}
 .fw-zoom:focus{outline:none}
-.fw-zoom-card{width:84%;height:43%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--primary-mid);border:2px solid var(--primary);border-radius:20px;padding:8px;text-align:center;box-shadow:0 10px 24px rgba(18,61,124,.28);animation:fwCardIn .24s ease-out both;cursor:pointer}
+.fw-zoom-card{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--primary-mid);border:2px solid var(--primary);border-radius:18px;padding:12px 14px;text-align:center;box-shadow:0 8px 20px rgba(18,61,124,.22);animation:fwCardIn .24s ease-out both;cursor:pointer}
 .fw-zoom-l{font:600 14px/1.4 var(--ff);color:var(--primary-deep);letter-spacing:1px}
 .fw-zoom-v{font:800 clamp(23px,7.5vw,30px)/1.25 var(--ff);color:var(--primary-deep);margin-top:3px;white-space:nowrap}
 .fw-zoom-v.s4{font-size:clamp(30px,9.5vw,40px)}
@@ -735,8 +733,7 @@ body.kid-mode{padding-bottom:72px}
 .fw-zoom-ch{display:inline-block;animation:fwChPop .36s cubic-bezier(.2,1.5,.35,1) both;transform-origin:50% 90%}
 .fw-zoom-ch.sp{width:.22em;font-size:.53em}
 .fw-zoom-ch.op{font-size:.73em;vertical-align:2px}
-@keyframes fwVeilIn{from{opacity:0}to{opacity:1}}
-@keyframes fwCardIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+@keyframes fwCardIn{from{opacity:0;transform:translateY(8px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes fwChPop{0%{opacity:0;transform:translateY(10px) scale(.25)}62%{opacity:1;transform:translateY(-3px) scale(1.2)}100%{opacity:1;transform:translateY(0) scale(1)}}
 .fw-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);padding:14px;box-shadow:var(--sh-card)}
 .fw-opt-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
