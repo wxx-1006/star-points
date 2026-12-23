@@ -743,6 +743,7 @@ body.kid-mode{padding-bottom:72px}
 .fw-chips{display:flex;flex-wrap:wrap;gap:8px}
 .fw-chip{display:inline-flex;align-items:center;gap:2px;background:var(--fill);border:1px solid var(--line);border-radius:var(--r-full);padding:5px 6px 5px 11px;font:500 13px/1.4 var(--ff);color:var(--ink);max-width:100%}
 body.kid-mode .fw-chip{padding:5px 11px}
+body.kid-mode #fwOptSec{display:none} /* 孩子端不展示早餐选项管理区，只保留转盘 */
 .fw-chip>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:128px}
 .fw-chip button{width:22px;height:22px;flex:none;border:0;border-radius:var(--r-full);background:transparent;color:var(--ink3);font:700 11px/1 var(--ff);cursor:pointer;display:flex;align-items:center;justify-content:center}
 .fw-chip button:hover{background:var(--danger-mid);color:var(--danger-deep)}
@@ -755,7 +756,6 @@ body.kid-mode .fw-chip{padding:5px 11px}
 .fw-add button{flex:none;height:42px;padding:0 16px;border:0;border-radius:var(--r-s);background:var(--primary);color:var(--on-primary);font:700 13px/1 var(--ff);cursor:pointer;transition:background .15s}
 .fw-add button:hover{background:var(--primary-hover)}
 .fw-add button:active{background:var(--primary-active)}
-.fw-kid-tip{font:var(--f-cap);color:var(--ink3);margin-top:10px;line-height:1.6}
 /* 护眼：尊重「减少动态效果」系统偏好，关闭非必要过渡与弹窗动效 */
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}

@@ -53,7 +53,7 @@ function funWheelHtml(pool){
   s+='<circle class="fw-ring" cx="100" cy="100" r="96"/>';
   if(!n){
     s+='<circle class="fw-empty-c" cx="100" cy="100" r="'+R+'"/>';
-    s+='<text class="fw-empty-t" x="100" y="112" text-anchor="middle">先在下方添加选项</text>';
+    s+='<text class="fw-empty-t" x="100" y="112" text-anchor="middle">'+(sessionRole==='kid'?'等待家长添加早餐':'先在下方添加选项')+'</text>';
     return s+'</svg>';
   }
   var seg=360/n,i;
@@ -97,8 +97,10 @@ function funShowResult(win){
   }
   var pool=funOpts();
   res.className='fw-res idle';
+  var kid=sessionRole==='kid';
   res.innerHTML=pool.length>=2?'点中间「开始」，交给转盘决定今天吃什么'
-    :(pool.length?'再添加 1 个选项就可以转啦':'先在下方添加 2 个以上选项');
+    :(pool.length?(kid?'等家长再添加 1 个选项就可以转啦':'再添加 1 个选项就可以转啦')
+      :(kid?'请家长先添加早餐选项':'先在下方添加 2 个以上选项'));
 }
 /* 落定放大展示（逐字弹跳）：转盘压暗后退，结果卡在盘心居中放大；
    结果每个字依次弹出（间隔 70ms），点结果或按 Enter/空格/Esc 收起回到小结果卡；
@@ -175,11 +177,11 @@ function funRender(){
   if(sub)sub.textContent='共 '+pool.length+' 个选项 · 转一转，早餐不纠结';
   var btn=document.getElementById('fwSpin');
   if(btn){btn.disabled=false;btn.textContent=funLast?'再来':'开始';}
-  var addRow=document.getElementById('fwAddRow'),resetBtn=document.getElementById('fwResetBtn'),kidTip=document.getElementById('fwKidTip');
+  var addRow=document.getElementById('fwAddRow'),resetBtn=document.getElementById('fwResetBtn'),optSec=document.getElementById('fwOptSec');
   var parent=sessionRole==='parent';
+  if(optSec)optSec.style.display=parent?'':'none'; // 孩子端整块早餐选项区不展示，只保留转盘
   if(addRow)addRow.style.display=parent?'':'none';
   if(resetBtn)resetBtn.style.display=parent?'':'none';
-  if(kidTip)kidTip.style.display=parent?'none':'';
 }
 function funShow(){funRender()}
 function funSavePool(pool){
@@ -231,7 +233,10 @@ function funSpinDur(){
 function funSpin(){
   if(funSpinning)return;
   var pool=funOpts();
-  if(pool.length<2){toast(pool.length?'再添加 1 个选项就可以转啦':'请先添加至少 2 个早餐选项','err');return}
+  if(pool.length<2){
+    toast(sessionRole==='kid'?'请家长先设置至少 2 个早餐选项':(pool.length?'再添加 1 个选项就可以转啦':'请先添加至少 2 个早餐选项'),'err');
+    return;
+  }
   funZoomClear();
   var n=pool.length,seg=360/n;
   var k=Math.floor(Math.random()*n);

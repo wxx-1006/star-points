@@ -216,10 +216,26 @@ test('孩子端：可看选项、可转盘，但不能增删改选项', async ()
   const w = await kid({ funPool: ['包子', '油条', '小米粥'] });
   assert.ok(w.document.getElementById('fwWheel').innerHTML.includes('包子'), '孩子端能看到家长设的选项');
   assert.ok(!w.document.getElementById('fwOpts').innerHTML.includes('funRemoveOption'), '孩子端没有删除按钮');
+  assert.equal(w.document.getElementById('fwOptSec').style.display, 'none', '孩子端整块早餐选项区不展示');
+  assert.equal(w.document.getElementById('fwKidTip'), null, '孩子端不再有重复的家长设置说明');
   assert.equal(w.document.getElementById('fwAddRow').style.display, 'none', '孩子端隐藏添加行');
   assert.equal(w.document.getElementById('fwResetBtn').style.display, 'none', '孩子端隐藏恢复默认');
-  assert.equal(w.document.getElementById('fwKidTip').style.display, '', '给出家长设置的说明');
   assert.equal(w.document.getElementById('fwSpin').disabled, false, '孩子端可以转');
+  /* 家长端仍展示选项管理区 */
+  const p = await parent({ funPool: ['包子', '油条', '小米粥'] });
+  assert.equal(p.document.getElementById('fwOptSec').style.display, '', '家长端展示早餐选项区');
+  const css = (await import('fs')).readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('body.kid-mode #fwOptSec{display:none}'), '孩子端模式样式兜底隐藏选项区');
+
+  /* 孩子端没有选项 / 仅 1 项时给出找家长的引导，而不是「在下方添加」 */
+  const k0 = await kid({ funPool: [] });
+  assert.ok(k0.document.getElementById('fwWheel').innerHTML.includes('等待家长添加早餐'), '空转盘引导找家长');
+  assert.ok(k0.document.getElementById('fwRes').textContent.includes('请家长先添加'), '结果区引导找家长');
+  k0.funSpin();
+  assert.ok(toastText(k0).includes('请家长'), '仅 0 项时提示找家长设置');
+  const k1 = await kid({ funPool: ['包子'] });
+  assert.ok(k1.document.getElementById('fwRes').textContent.includes('等家长再添加 1 个'), '仅 1 项时提示等家长补充');
+  assert.ok(!k0.document.getElementById('fwRes').textContent.includes('下方'), '孩子端文案不再出现「下方添加」');
 
   w.document.getElementById('fwInput').value = '小笼包';
   w.funAddOption();
