@@ -175,8 +175,9 @@ test('落定放大展示：正常动效下逐字弹跳（70ms 间隔），点结
   assert.ok(css.includes('.fw-zoom-v{') && css.includes('color:var(--primary-deep)'), '放大结果沿用主色深字');
   const cardCss = css.match(/\.fw-zoom-card\{[^}]*\}/);
   assert.ok(cardCss && cardCss[0].includes('background:var(--primary-mid)') && !cardCss[0].includes('background:var(--card)'), '放大框为浅蓝底而不是白底');
-  assert.ok(cardCss[0].includes('width:80%') && cardCss[0].includes('height:50%'), '放大框扩大为内切于转盘圆的矩形');
+  assert.ok(cardCss[0].includes('width:84%') && cardCss[0].includes('height:43%'), '放大框为内切于转盘圆内的扁平矩形');
   assert.ok(!css.includes('.fw-zoom-ch.sp{width:.22em;font-size:16px'), '空格/加号字号随结果字号缩放');
+  assert.ok(css.includes('clamp(23px,7.5vw,30px)'), '放大结果字号同步增大且随屏宽自适应');
 
   w.funCloseZoom();
   assert.equal(z.className, 'fw-zoom', '点击后收起放大层');
