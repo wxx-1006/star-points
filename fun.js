@@ -105,10 +105,19 @@ function funShowResult(win){
 /* 落定放大展示（逐字弹跳）：转盘压暗后退，结果卡在盘心居中放大；
    结果每个字依次弹出（间隔 70ms），点结果或按 Enter/空格/Esc 收起回到小结果卡；
    系统开启「减少动态效果」时不拆字、不弹跳，直接静态显示放大结果。 */
+function funZoomSize(win){
+  var n=String(win).replace(/ /g,'').length; // 不计空格估算视觉字数，短结果用更大字号
+  if(n<=4)return 's4';
+  if(n===5)return 's5';
+  if(n===6)return 's6';
+  if(n===7)return 's7';
+  return 's8';
+}
 function funZoomHtml(win){
   var label='<div class="fw-zoom-l">今天就吃</div>';
+  var vcls='fw-zoom-v '+funZoomSize(win);
   if(funReduceMotion()){
-    return '<div class="fw-zoom-card">'+label+'<div class="fw-zoom-v">'+escHtml(win)+'</div></div>';
+    return '<div class="fw-zoom-card">'+label+'<div class="'+vcls+'">'+escHtml(win)+'</div></div>';
   }
   var i,c,cls,d=0,chars='';
   for(i=0;i<win.length;i++){
@@ -119,7 +128,7 @@ function funZoomHtml(win){
     chars+='<span class="'+cls+'" style="animation-delay:'+(120+d)+'ms">'+c+'</span>';
     d+=70;
   }
-  return '<div class="fw-zoom-card">'+label+'<div class="fw-zoom-v">'+chars+'</div></div>';
+  return '<div class="fw-zoom-card">'+label+'<div class="'+vcls+'">'+chars+'</div></div>';
 }
 function funOpenZoom(win){
   var z=document.getElementById('fwZoom');

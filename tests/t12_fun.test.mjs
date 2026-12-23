@@ -167,6 +167,9 @@ test('落定放大展示：正常动效下逐字弹跳（70ms 间隔），点结
   assert.equal(delays[0], 120, '首字延迟 120ms');
   for (let i = 1; i < delays.length; i++) assert.equal(delays[i] - delays[i - 1], 70, '相邻两字间隔 70ms');
   assert.ok(z.textContent.includes('今天就吃'));
+  const visLen = Array.from(name).filter((c) => c !== ' ').length;
+  const expBucket = visLen <= 4 ? 's4' : visLen === 5 ? 's5' : visLen === 6 ? 's6' : visLen === 7 ? 's7' : 's8';
+  assert.ok(z.querySelector('.fw-zoom-v').classList.contains(expBucket), '按结果字数选用对应字号档 ' + expBucket);
   assert.ok(res.classList.contains('ghost'), '下方小结果卡隐藏');
 
   const css = (await import('fs')).readFileSync(new URL('../style.css', import.meta.url), 'utf8');
@@ -177,7 +180,9 @@ test('落定放大展示：正常动效下逐字弹跳（70ms 间隔），点结
   assert.ok(cardCss && cardCss[0].includes('background:var(--primary-mid)') && !cardCss[0].includes('background:var(--card)'), '放大框为浅蓝底而不是白底');
   assert.ok(cardCss[0].includes('width:84%') && cardCss[0].includes('height:43%'), '放大框为内切于转盘圆内的扁平矩形');
   assert.ok(!css.includes('.fw-zoom-ch.sp{width:.22em;font-size:16px'), '空格/加号字号随结果字号缩放');
-  assert.ok(css.includes('clamp(23px,7.5vw,30px)'), '放大结果字号同步增大且随屏宽自适应');
+  assert.ok(css.includes('clamp(23px,7.5vw,30px)'), '长结果字号随屏宽自适应');
+  assert.ok(css.includes('.fw-zoom-v.s4{font-size:clamp(30px,9.5vw,40px)}'), '短结果（≤4字）字号放大到 40px');
+  assert.ok(css.includes('.fw-zoom-v.s6{font-size:clamp(26px,8.2vw,34px)}'), '6 字结果字号 34px');
 
   w.funCloseZoom();
   assert.equal(z.className, 'fw-zoom', '点击后收起放大层');
