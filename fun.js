@@ -100,10 +100,69 @@ function funShowResult(win){
   res.innerHTML=pool.length>=2?'点中间「开始」，交给转盘决定今天吃什么'
     :(pool.length?'再添加 1 个选项就可以转啦':'先在下方添加 2 个以上选项');
 }
+/* 落定放大展示（逐字弹跳）：转盘压暗后退，结果卡在盘心居中放大；
+   结果每个字依次弹出（间隔 70ms），点结果或按 Enter/空格/Esc 收起回到小结果卡；
+   系统开启「减少动态效果」时不拆字、不弹跳，直接静态显示放大结果。 */
+function funZoomHtml(win){
+  var label='<div class="fw-zoom-l">今天就吃</div>';
+  if(funReduceMotion()){
+    return '<div class="fw-zoom-card">'+label+'<div class="fw-zoom-v">'+escHtml(win)+'</div></div>';
+  }
+  var i,c,cls,d=0,chars='';
+  for(i=0;i<win.length;i++){
+    c=win.charAt(i); cls='fw-zoom-ch';
+    if(c===' '){cls+=' sp'; c='&nbsp;';}
+    else if(c==='+'){cls+=' op';}
+    else{c=escHtml(c)}
+    chars+='<span class="'+cls+'" style="animation-delay:'+(120+d)+'ms">'+c+'</span>';
+    d+=70;
+  }
+  return '<div class="fw-zoom-card">'+label+'<div class="fw-zoom-v">'+chars+'</div></div>';
+}
+function funOpenZoom(win){
+  var z=document.getElementById('fwZoom');
+  if(!z)return;
+  var wheel=document.getElementById('fwWheel');
+  if(wheel)wheel.style.transition='scale .28s ease, opacity .28s ease';
+  z.innerHTML=funZoomHtml(win);
+  z.setAttribute('aria-label','今天就吃 '+win+'，点击关闭');
+  z.className='fw-zoom on';
+  var stage=z.parentNode;
+  if(stage&&stage.classList)stage.classList.add('zoom-on');
+  var res=document.getElementById('fwRes');
+  if(res)res.className='fw-res show ghost';
+  try{z.focus({preventScroll:true})}catch(e){}
+}
+function funZoomClear(){
+  var z=document.getElementById('fwZoom');
+  if(!z)return;
+  z.className='fw-zoom';
+  z.innerHTML='';
+  var stage=z.parentNode;
+  if(stage&&stage.classList)stage.classList.remove('zoom-on');
+  var res=document.getElementById('fwRes');
+  if(res&&res.className.indexOf('ghost')>=0)res.className='fw-res show';
+}
+function funCloseZoom(){
+  var z=document.getElementById('fwZoom');
+  if(!z||z.className.indexOf('on')<0)return;
+  var wheel=document.getElementById('fwWheel');
+  if(wheel)wheel.style.transition='scale .2s ease, opacity .2s ease';
+  funZoomClear();
+}
+function funZoomKey(e){
+  if(!e)return;
+  var k=e.key;
+  if(k==='Enter'||k===' '||k==='Spacebar'||k==='Escape'){
+    if(e.preventDefault)e.preventDefault();
+    funCloseZoom();
+  }
+}
 function funRender(){
   if(funSpinning)return;
   var wheel=document.getElementById('fwWheel');
   if(!wheel)return;
+  funZoomClear();
   var pool=funOpts();
   if(funLast&&pool.indexOf(funLast)<0)funLast=''; // 选项被删掉后旧结果不再展示
   wheel.innerHTML=funWheelHtml(pool);
@@ -161,9 +220,11 @@ function funResetPool(){
   funLast='';
   return funSavePool(funNorm(FUN_DEFAULT));
 }
+function funReduceMotion(){
+  try{return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)}catch(e){return false}
+}
 function funSpinDur(){
-  try{if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return 500}catch(e){}
-  return 4200;
+  return funReduceMotion()?500:4200;
 }
 /* 转盘角度：CSS rotate 顺时针为正，指针在正上方（-90°）；
    扇区 i 中心在 -90+(i+0.5)*seg，转 R 后落到正上方 → R ≡ -(i+0.5)*seg (mod 360) */
@@ -171,6 +232,7 @@ function funSpin(){
   if(funSpinning)return;
   var pool=funOpts();
   if(pool.length<2){toast(pool.length?'再添加 1 个选项就可以转啦':'请先添加至少 2 个早餐选项','err');return}
+  funZoomClear();
   var n=pool.length,seg=360/n;
   var k=Math.floor(Math.random()*n);
   var spread=Math.max(0,Math.min(seg/2-6,12)); // 落点抖动：不总停在正中心，也保证指针不越界
@@ -207,4 +269,5 @@ function funFinish(pool,k){
   var btn=document.getElementById('fwSpin');
   if(btn){btn.disabled=false;btn.textContent='再来';}
   funShowResult(name);
+  funOpenZoom(name);
 }

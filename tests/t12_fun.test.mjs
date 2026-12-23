@@ -134,12 +134,60 @@ test('转盘落点：指针停在选中扇区范围内，结果区显示抽中�
     assert.equal(w.funLast, w.funOpts()[k], '结果名与下标一致');
     assert.ok(w.document.getElementById('fwRes').textContent.includes('今天就吃'));
     assert.ok(w.document.getElementById('fwRes').textContent.includes(w.funLast));
+    /* 落定后放大展示（本测试开启了减动效：整句静态显示、不拆字弹跳） */
+    const zoom = w.document.getElementById('fwZoom');
+    assert.ok(zoom.classList.contains('on'), '落定后显示放大结果层');
+    assert.ok(zoom.parentNode.classList.contains('zoom-on'), '转盘压暗后退');
+    assert.equal(zoom.querySelectorAll('.fw-zoom-ch').length, 0, '减动效时不逐字弹跳');
+    assert.ok(zoom.textContent.includes('今天就吃') && zoom.textContent.includes(w.funLast));
+    assert.ok(w.document.getElementById('fwRes').classList.contains('ghost'), '小结果卡暂时隐藏避免重复');
     /* 扇区 k 的中心经旋转后应落在正上方（-90°/270°）且不偏出扇区 */
     const r = ((w.funRot % 360) + 360) % 360;
     const norm = ((-90 + (k + 0.5) * seg + r) % 360 + 360) % 360;
     const diff = Math.abs(((norm - 270 + 540) % 360) - 180);
     assert.ok(diff < seg / 2, `指针应落在扇区 ${k} 内（偏差 ${diff.toFixed(1)}° < ${seg / 2}°）`);
   }
+});
+
+test('落定放大展示：正常动效下逐字弹跳（70ms 间隔），点结果 / Esc 收起恢复小结果卡，再转自动清理', async () => {
+  const w = await parent({ funPool: ['煎饼果子', '包子', '油条 + 豆浆'] });
+  w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }); // 正常动效
+  w.funSpinDur = () => 20;
+  w.funSpin();
+  await new Promise((r) => setTimeout(r, 260));
+  const z = w.document.getElementById('fwZoom');
+  const res = w.document.getElementById('fwRes');
+  assert.ok(z.classList.contains('on'), '放大结果层已打开');
+  assert.ok(z.parentNode.classList.contains('zoom-on'), '转盘压暗');
+  const name = w.funLast;
+  const chars = Array.from(z.querySelectorAll('.fw-zoom-ch'));
+  assert.equal(chars.length, Array.from(name).length, '结果每个字符（含空格/加号）各一个弹跳元素');
+  assert.equal(chars.map((c) => c.textContent.replace(/\u00a0/g, ' ')).join(''), name, '逐字拼回原结果');
+  const delays = chars.map((c) => parseInt(c.style.animationDelay, 10));
+  assert.equal(delays[0], 120, '首字延迟 120ms');
+  for (let i = 1; i < delays.length; i++) assert.equal(delays[i] - delays[i - 1], 70, '相邻两字间隔 70ms');
+  assert.ok(z.textContent.includes('今天就吃'));
+  assert.ok(res.classList.contains('ghost'), '下方小结果卡隐藏');
+
+  const css = (await import('fs')).readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.fw-stage.zoom-on .fw-wheel') && css.includes('.fw-zoom.on{display:flex'), '放大层与转盘压暗样式已定义');
+  assert.ok(css.includes('@keyframes fwChPop') && css.includes('.fw-zoom-ch{'), '逐字弹跳关键帧已定义');
+  assert.ok(css.includes('.fw-zoom-v{') && css.includes('color:var(--primary-deep)'), '放大结果沿用主色深字');
+
+  w.funCloseZoom();
+  assert.equal(z.className, 'fw-zoom', '点击后收起放大层');
+  assert.ok(!z.parentNode.classList.contains('zoom-on'), '转盘恢复');
+  assert.ok(!res.classList.contains('ghost') && res.classList.contains('show'), '恢复显示小结果卡');
+  assert.ok(!z.innerHTML, '放大层内容清空');
+
+  w.funSpin();
+  await new Promise((r) => setTimeout(r, 260));
+  assert.ok(z.classList.contains('on'), '再次转动后重新弹出');
+  w.funZoomKey({ key: 'Escape', preventDefault() {} });
+  assert.equal(z.className, 'fw-zoom', 'Esc 键也能收起');
+
+  w.funRender();
+  assert.equal(z.className, 'fw-zoom', '重新渲染时自动清理放大层');
 });
 
 test('转盘配色：8 色相邻/首尾不同色，白字对比度均 ≥4.5，扇区文字不被转盘重建冲掉', async () => {
