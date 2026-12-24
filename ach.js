@@ -70,22 +70,9 @@ function achList(st){
   }
   return out;
 }
-function achHtml(mode){
+function achHtml(){ // 完整徽章墙（报告页顶部）
   var list=achList(),on=0,i;
   for(i=0;i<list.length;i++)if(list[i].on)on++;
-  if(mode==='strip'){
-    var h='<div class="ach-card">'
-      +'<div class="ach-h"><div class="ach-t">我的徽章</div><div class="ach-c">已点亮 '+on+' / '+list.length+'</div></div>'
-      +'<div class="ach-strip">';
-    for(i=0;i<list.length;i++){
-      var b=list[i],al=escHtml(b.name+'：'+b.desc+(b.on?'，已点亮':'，未点亮'));
-      h+='<div class="ach-mi'+(b.on?' on':' off')+'" title="'+escHtml(b.name+'：'+b.desc)+'" aria-label="'+al+'">'
-        +'<span class="ach-ic" aria-hidden="true">'+b.icon+'</span><span class="ach-mn">'+escHtml(b.name)+'</span></div>';
-    }
-    h+='</div>';
-    h+='<div class="ach-hint">'+(on>=list.length?'全部 '+list.length+' 枚徽章已点亮，太厉害了！':'继续加油，完成更多任务就能点亮新徽章')+'</div>';
-    return h+'</div>';
-  }
   var f='<div class="ach-card">'
     +'<div class="ach-h"><div class="ach-t">成就徽章</div><div class="ach-c">已点亮 '+on+' / '+list.length+'</div></div>'
     +'<div class="ach-grid">';
@@ -96,13 +83,8 @@ function achHtml(mode){
   }
   return f+'</div></div>';
 }
-/* 刷新徽章：孩子端记录页顶部徽章条 + 报告页徽章墙（家长端报告页同样展示） */
+/* 刷新徽章：仅报告页顶部成就徽章墙（家长端 / 孩子端报告页均展示） */
 function achRefresh(){
-  var rec=document.getElementById('achRec');
-  if(rec){
-    if(typeof sessionRole!=='undefined'&&sessionRole==='kid'){rec.innerHTML=achHtml('strip');rec.style.display='';}
-    else{rec.innerHTML='';rec.style.display='none';}
-  }
   var rp=document.getElementById('achReport');
-  if(rp){rp.innerHTML=achHtml('full');}
+  if(rp){rp.innerHTML=achHtml();}
 }

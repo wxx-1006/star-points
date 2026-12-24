@@ -66,26 +66,25 @@ test('连续打卡：今天还没打卡时从昨天往前算，中断即清零',
   assert.equal(w.achStreakDays({}), 0);
 });
 
-test('徽章墙展示：孩子端记录页顶部徽章条，家长端报告页完整徽章墙；家长端记录页不显示徽章条', async () => {
+test('徽章墙展示：仅报告页展示完整徽章墙；孩子端记录页不再展示“我的徽章”条', async () => {
   const html = (await import('fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const css = (await import('fs')).readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   const pRec = html.slice(html.indexOf('id="p-records"'), html.indexOf('id="p-shop"'));
   const pRep = html.slice(html.indexOf('id="p-report"'), html.indexOf('id="p-checkin"'));
-  assert.ok(pRec.includes('id="achRec"'), '孩子端记录页顶部有徽章条容器');
+  assert.ok(!pRec.includes('id="achRec"'), '孩子端记录页已移除徽章条容器');
   assert.ok(pRep.includes('id="achReport"'), '报告页有徽章墙容器');
   assert.ok(html.includes('ach.js?v='), '引入 ach.js');
-  assert.ok(css.includes('.ach-strip{') && css.includes('.ach-grid{') && css.includes('.ach-mi.on{') && css.includes('.ach-i.on{'), '徽章条/徽章墙样式已定义');
-  assert.ok(css.includes('.ach-mi.off{opacity:.5;filter:grayscale(1)') && css.includes('.ach-i.off{opacity:.5;filter:grayscale(1)'), '未点亮徽章灰显');
+  assert.ok(css.includes('.ach-grid{') && css.includes('.ach-i.on{'), '徽章墙样式已定义');
+  assert.ok(css.includes('.ach-i.off{opacity:.5;filter:grayscale(1)'), '未点亮徽章灰显');
+  assert.ok(!css.includes('.ach-strip{') && !css.includes('.ach-mi'), '已清理徽章条相关样式');
 
   const recs = [];
   for (let i = 0; i < 7; i++) recs.push({ id: 'ck_' + fmtOff(-i) + '_t', date: fmtOff(-i), type: 'up', itemId: 'ck_reward', name: '打卡', score: 5 });
   recs.push({ id: 'manual', date: fmtOff(0), type: 'up', itemId: 'up', name: '加分', score: 100 });
   const w = await win('parent', { records: recs });
   w.achRefresh();
-  const achRec = w.document.getElementById('achRec');
   const achReport = w.document.getElementById('achReport');
-  assert.equal(achRec.style.display, 'none', '家长端记录页隐藏徽章条');
-  assert.equal(achRec.innerHTML, '', '家长端记录页不渲染徽章条');
+  assert.equal(w.document.getElementById('achRec'), null, '记录页徽章条容器已删除');
   assert.equal(achReport.querySelectorAll('.ach-i').length, 12, '报告页展示 12 枚徽章');
   assert.equal(achReport.querySelectorAll('.ach-i.on').length, 3, '点亮启程/坚持一周/积分小富翁 3 枚');
   assert.ok(achReport.textContent.includes('成就徽章') && achReport.textContent.includes('已点亮 3 / 12'));
@@ -95,16 +94,14 @@ test('徽章墙展示：孩子端记录页顶部徽章条，家长端报告页�
 
   w.sessionRole = 'kid';
   w.achRefresh();
-  assert.equal(achRec.style.display, '', '孩子端记录页显示徽章条');
-  assert.equal(achRec.querySelectorAll('.ach-mi').length, 12, '徽章条展示全部 12 枚');
-  assert.equal(achRec.querySelectorAll('.ach-mi.on').length, 3, '已点亮 3 枚高亮');
-  assert.ok(achRec.textContent.includes('我的徽章') && achRec.textContent.includes('已点亮 3 / 12'));
-  assert.ok(achRec.querySelector('.ach-mi.on').getAttribute('aria-label').includes('已点亮'), '已点亮徽章有无障碍说明');
-  assert.ok(achRec.textContent.includes('继续加油'), '未集齐时给出鼓励提示');
-  assert.ok(achReport.querySelectorAll('.ach-i').length === 12, '孩子端报告页也可见完整徽章墙');
+  assert.equal(w.document.querySelectorAll('.ach-strip').length, 0, '页面任何位置都不再出现徽章条');
+  assert.equal(w.document.body.textContent.includes('我的徽章'), false, '不再出现“我的徽章”区块');
+  assert.equal(achReport.querySelectorAll('.ach-i').length, 12, '孩子端报告页仍可见完整徽章墙');
 
-  /* 刷新入口已挂到整页渲染与报告渲染 */
+  /* 刷新入口已挂到整页渲染与报告渲染；记录页切换不再挂徽章刷新 */
   const core = (await import('fs')).readFileSync(new URL('../core.js', import.meta.url), 'utf8');
   const ledger = (await import('fs')).readFileSync(new URL('../ledger.js', import.meta.url), 'utf8');
+  const ach = (await import('fs')).readFileSync(new URL('../ach.js', import.meta.url), 'utf8');
   assert.ok(core.includes('achRefresh') && ledger.includes('achRefresh'), 'render()/renderReport() 会刷新徽章');
+  assert.ok(!ach.includes('achRec') && !ach.includes("'strip'"), 'ach.js 不再渲染记录页徽章条');
 });
