@@ -9,7 +9,7 @@
 <title>赚星账本</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='8' y='36' width='84' height='56' rx='14' fill='%231F5FBF'/><circle cx='34' cy='36' r='13' fill='%231F5FBF'/><circle cx='66' cy='36' r='13' fill='%231F5FBF'/></svg>">
-<link rel="stylesheet" href="style.css?v=1.9.1">
+<link rel="stylesheet" href="style.css?v=1.9.2">
 </head>
 <body>
 
@@ -52,15 +52,6 @@
   </div>
 </div>
 
-<!-- 记录 -->
-<div class="pg" id="p-records">
-  <div class="kid-sync-bar" id="kidSyncBar" style="display:none"></div>
-  <div class="dtrig" onclick="openDatePicker()">
-    <span class="dtrig-t" id="dateTriggerText">选择日期范围</span>
-    <span class="dtrig-c">▾</span>
-  </div>
-  <div class="ft" id="typeFilter"></div>
-  <div class="rl" id="ar" style="margin:12px 16px 24px"></div>
 </div>
 
 <!-- 积分商城（孩子端）：总积分 + 奖励列表（逐项申请兑换） -->
@@ -175,6 +166,7 @@
      孩子端「我已完成」=申请，家长端「确认完成」→ +5 分走 ck_reward 系统流水（不可删除） -->
 
 <div class="pg" id="p-checkin">
+  <div class="kid-sync-bar" id="kidSyncBar" style="display:none"></div>
   <div class="ck-tip" id="ckTip"></div>
   <div class="rl" id="ckList" style="margin:12px 0 24px"></div>
 </div>
@@ -315,7 +307,6 @@
 <!-- Tab Bar（家长端） -->
 <div class="tb" id="tbMain">
   <div class="ti on" data-tab="home" onclick="st('home')"><span class="t-ico"><span class="tico-brick" aria-hidden="true"></span></span><span class="tl">首页</span></div>
-  <div class="ti" data-tab="records" onclick="st('records')"><span class="t-ico"><span class="tico-list" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="tl">记录</span></div>
   <div class="ti" data-tab="checkin" onclick="st('checkin')"><span class="t-ico"><span class="tico-quiz" aria-hidden="true"></span></span><span class="tl">打卡</span></div>
   <div class="ti" id="tabFocus" data-tab="focus" onclick="st('focus')"><span class="t-ico"><span class="tico-quiz" aria-hidden="true"></span></span><span class="tl">专注</span></div>
   <div class="ti" id="tabFun" data-tab="fun" onclick="st('fun')"><span class="t-ico"><span class="tico-fun" aria-hidden="true"><i></i><i></i></span></span><span class="tl">娱乐</span></div>
@@ -323,11 +314,10 @@
   <div class="ti" id="tabSettings" data-tab="settings" onclick="st('settings')"><span class="t-ico"><span class="tico-sliders" aria-hidden="true"><i></i><i></i></span></span><span class="tl">设置</span></div>
 </div>
 
-<!-- Tab Bar（孩子端轻量导航：记录/商城/打卡/专注/报告，applyRoleUI 切换显隐；娱乐页仅家长端开放） -->
+<!-- Tab Bar（孩子端轻量导航：商城/打卡/专注/报告，applyRoleUI 切换显隐；娱乐页/记录页仅家长端开放） -->
 <div class="tb" id="kidTb" style="display:none">
-  <div class="ti on" id="kt-records" onclick="st('records')"><span class="t-ico"><span class="tico-list" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="tl">记录</span></div>
   <div class="ti" id="kt-shop" onclick="st('shop')"><span class="t-ico"><span class="tico-brick" aria-hidden="true"></span></span><span class="tl">商城</span></div>
-  <div class="ti" id="kt-checkin" onclick="st('checkin')"><span class="t-ico"><span class="tico-quiz" aria-hidden="true"></span></span><span class="tl">打卡</span></div>
+  <div class="ti on" id="kt-checkin" onclick="st('checkin')"><span class="t-ico"><span class="tico-quiz" aria-hidden="true"></span></span><span class="tl">打卡</span></div>
   <div class="ti" id="kt-focus" onclick="st('focus')"><span class="t-ico"><span class="tico-quiz" aria-hidden="true"></span></span><span class="tl">专注</span></div>
   <div class="ti" id="kt-report" onclick="st('report')"><span class="t-ico"><span class="tico-chart" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="tl">报告</span></div>
 </div>
@@ -431,20 +421,6 @@
       </div>
       <div class="fg"><label class="fl">描述</label><input type="text" class="fi" id="s3d" placeholder="如：书店自选"></div>
       <button class="bn bn-q" onclick="sasi()">保存</button>
-    </div>
-  </div>
-</div>
-
-<!-- 日期选择器 -->
-<div class="mo" id="datePicker">
-  <div class="ml">
-    <span class="ml-handle" aria-hidden="true"></span>
-    <div class="ml-header">
-      <div class="ml-title">选择日期范围</div>
-      <button class="ml-close" onclick="closeDatePicker()">✕</button>
-    </div>
-    <div class="dp">
-      <div class="dp-cal" id="singleCalendar"></div>
     </div>
   </div>
 </div>
@@ -652,14 +628,14 @@
 
 <!-- ?v= 版本号：GitHub Pages 的静态资源默认缓存 10 分钟，改了代码不换版本号，
      手机/平板会继续跑旧 JS（表现为「改了半天没生效、问题反复」）。每次发版把 v 往上加一位。 -->
-<script src="quiz.js?v=1.9.1"></script>
-<script src="core.js?v=1.9.1"></script>
-<script src="sync.js?v=1.9.1"></script>
-<script src="ledger.js?v=1.9.1"></script>
-<script src="checkin.js?v=1.9.1"></script>
-<script src="focus-sync.js?v=1.9.1"></script>
-<script src="ach.js?v=1.9.1"></script>
-<script src="fun.js?v=1.9.1"></script>
+<script src="quiz.js?v=1.9.2"></script>
+<script src="core.js?v=1.9.2"></script>
+<script src="sync.js?v=1.9.2"></script>
+<script src="ledger.js?v=1.9.2"></script>
+<script src="checkin.js?v=1.9.2"></script>
+<script src="focus-sync.js?v=1.9.2"></script>
+<script src="ach.js?v=1.9.2"></script>
+<script src="fun.js?v=1.9.2"></script>
 <script>
 // 初始化：检查登录状态（孩子会话优先，其次家长会话）
 (function init(){

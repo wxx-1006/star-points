@@ -197,10 +197,7 @@ body.kid-mode{padding-bottom:72px}
 .dl{width:32px;height:32px;border:none;border-radius:var(--r-s);background:transparent;color:var(--ink3);font:var(--f-item);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-right:-8px}
 .dl:active{background:var(--fill);color:var(--red-deep)}
 
-/* —— 记录页：日期条（白卡中性）+ 筛选 tabs（蓝浅底选中）—— */
-.dtrig{display:flex;align-items:center;justify-content:space-between;background:var(--card);border:var(--bd);border-radius:var(--r-m);padding:12px 16px;margin:12px 16px 0;cursor:pointer}
-.dtrig-t{font:var(--f-item);font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
-.dtrig-c{color:var(--ink2);font:var(--f-body)}
+/* —— 筛选 tabs（蓝浅底选中）—— */
 .ft{display:flex;gap:8px;padding:12px 16px 0;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .ft::-webkit-scrollbar{display:none}
 .ftb{padding:8px 16px;border-radius:var(--r-full);font:var(--f-item);white-space:nowrap;cursor:pointer;background:var(--card);border:var(--bd);color:var(--ink2);transition:all .2s;user-select:none}
@@ -356,23 +353,6 @@ body.kid-mode{padding-bottom:72px}
 .cx{font:var(--f-item);color:var(--ink2);margin:8px 0 20px}
 .cn{display:flex;gap:8px}
 .cn .bn{flex:1;height:44px}
-
-/* —— 日历：蓝 = 日期/筛选域 —— */
-.dp{padding:16px}
-.dp-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding:0 4px}
-.dp-month{font:var(--f-h2);font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
-.dp-nav{display:flex;gap:8px}
-.dp-navbtn{width:36px;height:36px;border-radius:var(--r-full);background:var(--fill);border:none;font:var(--f-h2);cursor:pointer;color:var(--ink);display:flex;align-items:center;justify-content:center}
-.dp-navbtn:active{background:var(--blue-l);color:var(--blue-deep)}
-.dp-week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px}
-.dp-weekday{font:var(--f-cap);color:var(--ink2);text-align:center;padding:4px 0}
-.dp-days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-.dp-day{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font:var(--f-item);font-variant-numeric:tabular-nums;cursor:pointer;border-radius:var(--r-full);transition:background .15s}
-.dp-day:active{background:var(--blue-l)}
-.dp-day.other{color:var(--ink3)}
-.dp-day.today{color:var(--blue-deep);font-weight:700}
-.dp-day.selected{background:var(--blue);color:var(--on-primary)}
-.dp-day.inrange{background:var(--blue-l);color:var(--blue-deep)}
 
 /* —— 登录页 —— */
 .login-page{position:fixed;top:0;left:0;right:0;bottom:0;background:var(--bg);z-index:500;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px}

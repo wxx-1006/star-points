@@ -177,48 +177,6 @@ function deleteExchange(id){
   });
 }
 
-function renderRecords(){
-  if(!dateRangeStart) dateRangeStart=today();
-  if(!dateRangeEnd) dateRangeEnd=today();
-  document.getElementById('dateTriggerText').textContent=dateRangeStart.replace(/-/g,'/')+' 至 '+dateRangeEnd.replace(/-/g,'/');
-
-  // 类型筛选按钮
-  var types=['所有','得分','扣分','兑换'];
-  var typeHtml='';
-  for(var i=0;i<types.length;i++){
-    typeHtml+='<div class="ftb'+(curTypeFilter===types[i]?' on':'')+'" onclick="setTypeFilter(\''+types[i]+'\')">'+types[i]+'</div>';
-  }
-  document.getElementById('typeFilter').innerHTML=typeHtml;
-
-  var allItems=[];
-  for(var i=0;i<ad.records.length;i++){
-    allItems.push({type:'record',data:ad.records[i]});
-  }
-  for(var i=0;i<ad.exchanges.length;i++){
-    allItems.push({type:'exchange',data:ad.exchanges[i]});
-  }
-
-  if(curTypeFilter==='得分') allItems=allItems.filter(function(item){return item.type==='record'&&item.data.score>0});
-  else if(curTypeFilter==='扣分') allItems=allItems.filter(function(item){return item.type==='record'&&item.data.score<0});
-  else if(curTypeFilter==='兑换') allItems=allItems.filter(function(item){return item.type==='exchange'});
-
-  if(dateRangeStart) allItems=allItems.filter(function(item){return item.data.date>=dateRangeStart});
-  if(dateRangeEnd) allItems=allItems.filter(function(item){return item.data.date<=dateRangeEnd});
-
-  allItems.sort(cmpTimeDesc);
-
-  var ar=document.getElementById('ar');
-  if(allItems.length===0) ar.innerHTML='<div class="es">'+esBricks()+'<div class="et">这个时间段还没有记录</div></div>';
-  else{
-    var html='';
-    for(var i=0;i<allItems.length;i++){
-      if(allItems[i].type==='record') html+=renderRecord(allItems[i].data,today());
-      else html+=renderExchange(allItems[i].data,today());
-    }
-    ar.innerHTML=html;
-  }
-}
-
 function renderSettings(){
   if(sessionRole==='kid')return; // 孩子端不渲染设置页（含云端 token，绝不让孩子看到）
   document.getElementById('upCnt').textContent=ad.upItems.length+' 项';
@@ -303,8 +261,6 @@ function toggleSection(header,stateKey){
     sectionState[stateKey]=header.classList.contains('open');
   }
 }
-
-function setTypeFilter(t){curTypeFilter=t;renderRecords()}
 
 function openScore(){
   if(sessionRole==='kid')return; // 孩子端只读守卫（按钮已隐藏，双保险）
@@ -1520,81 +1476,6 @@ function importBackupFile(inp){
   };
   rd.onerror=function(){toast('读取文件失败','err')};
   rd.readAsText(f);
-}
-
-// Date picker functions
-function openDatePicker(){
-  dpMonth=new Date();
-  dpSelectedStart=null;
-  dpSelectedEnd=null;
-  renderCalendars();
-  document.getElementById('datePicker').classList.add('show');
-}
-
-function closeDatePicker(){
-  document.getElementById('datePicker').classList.remove('show');
-}
-
-function renderCalendars(){
-  document.getElementById('singleCalendar').innerHTML=renderMonthCalendar(dpMonth);
-}
-
-function renderMonthCalendar(month){
-  var year=month.getFullYear();
-  var m=month.getMonth();
-  var months=['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
-  var weekDays=['日','一','二','三','四','五','六'];
-  var firstDay=new Date(year,m,1);
-  var startDay=firstDay.getDay();
-  var daysInMonth=new Date(year,m+1,0).getDate();
-  var daysInPrevMonth=new Date(year,m,0).getDate();
-  var todayStr=today();
-  var html='<div class="dp-header"><div class="dp-month">'+year+'年 '+months[m]+'</div><div class="dp-nav">';
-  html+='<button class="dp-navbtn" onclick="prevMonth()">‹</button>';
-  html+='<button class="dp-navbtn" onclick="nextMonth()">›</button>';
-  html+='</div></div>';
-  html+='<div class="dp-week">';
-  for(var i=0;i<7;i++) html+='<div class="dp-weekday">'+weekDays[i]+'</div>';
-  html+='</div>';
-  html+='<div class="dp-days">';
-  var totalCells=Math.ceil((startDay+daysInMonth)/7)*7;
-  for(var i=0;i<totalCells;i++){
-    var dayNum=i-startDay+1;
-    var cellMonth=m;
-    var cellYear=year;
-    if(dayNum<=0){cellMonth=m-1;if(cellMonth<0){cellMonth=11;cellYear++}dayNum=daysInPrevMonth+dayNum}
-    else if(dayNum>daysInMonth){cellMonth=m+1;if(cellMonth>11){cellMonth=0;cellYear++}dayNum=dayNum-daysInMonth}
-    var dateStr=cellYear+'-'+String(cellMonth+1).padStart(2,'0')+'-'+String(dayNum).padStart(2,'0');
-    var classes='dp-day';
-    if(cellMonth!==m) classes+=' other';
-    if(dateStr===todayStr) classes+=' today';
-    if(dpSelectedStart&&dateStr===dpSelectedStart) classes+=' selected';
-    if(dpSelectedEnd&&dateStr===dpSelectedEnd) classes+=' selected';
-    if(dpSelectedStart&&dpSelectedEnd&&dateStr>dpSelectedStart&&dateStr<dpSelectedEnd) classes+=' inrange';
-    else if(dpSelectedStart&&!dpSelectedEnd&&dateStr>dpSelectedStart) classes+=' inrange';
-    html+='<div class="'+classes+'" onclick="selectDate(\''+dateStr+'\')">'+dayNum+'</div>';
-  }
-  html+='</div>';
-  return html;
-}
-
-function prevMonth(){dpMonth.setMonth(dpMonth.getMonth()-1);renderCalendars()}
-function nextMonth(){dpMonth.setMonth(dpMonth.getMonth()+1);renderCalendars()}
-
-function selectDate(dateStr){
-  if(!dpSelectedStart||(dpSelectedStart&&dpSelectedEnd)){
-    dpSelectedStart=dateStr;
-    dpSelectedEnd=null;
-  }else{
-    if(dateStr<dpSelectedStart){dpSelectedEnd=dpSelectedStart;dpSelectedStart=dateStr}
-    else{dpSelectedEnd=dateStr}
-    dateRangeStart=dpSelectedStart;
-    dateRangeEnd=dpSelectedEnd;
-    closeDatePicker();
-    renderRecords();
-    return;
-  }
-  renderCalendars();
 }
 
 // 顶栏：滚动时才浮现白底 + 1px 描边

@@ -50,13 +50,16 @@ test('娱乐页签入口：仅家长端有；孩子端无入口且切换被拦�
   assert.ok(w.document.querySelector('#tbMain .ti[data-tab="fun"]').classList.contains('on'), '家长端娱乐页签高亮');
   assert.ok(w.document.querySelectorAll('#tbMain .ti.on').length === 1, '只高亮当前页签');
 
-  /* 孩子端：函数层双保险拦截，即使代码里调用 st('fun') 也进不去 */
+  /* 孩子端：函数层双保险拦截，即使代码里调用 st('fun') 也进不去；默认落在打卡页（记录页已移除） */
   const k = await kid();
-  k.showKidRecordsView();
+  k.showKidHomeView();
   k.st('fun');
   assert.ok(!k.document.getElementById('p-fun').classList.contains('on'), '孩子端不能进入娱乐页');
-  assert.ok(k.document.getElementById('p-records').classList.contains('on'), '孩子端仍停在记录页');
-  assert.equal(k.curTab, 'records', '当前页签不被改成 fun');
+  assert.equal(k.document.getElementById('p-records'), null, '记录页已移除');
+  assert.ok(k.document.getElementById('p-checkin').classList.contains('on'), '孩子端默认停在打卡页');
+  assert.equal(k.curTab, 'checkin', '当前页签不被改成 fun');
+  assert.ok(k.document.getElementById('kt-checkin').classList.contains('on'), '孩子端导航高亮打卡');
+  assert.ok(!html.includes('data-tab="records"') && !html.includes('id="kt-records"'), '双端导航均无记录页签');
   const js = (await import('fs')).readFileSync(new URL('../core.js', import.meta.url), 'utf8');
   assert.ok(js.includes("if(tab==='quiz'||tab==='fun'||tab==='settings')return;"), '孩子端页签切换拦截 fun');
 });

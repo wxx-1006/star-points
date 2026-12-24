@@ -669,7 +669,7 @@ function ensureOwnerName(){
     sd(ad);
   }
 }
-// ===== 孩子会话（只读视角，纯记录页） =====
+// ===== 孩子会话（只读视角，纯打卡页） =====
 function startKidSession(parentPhone,nickname){
   clearKidSession();
   try{localStorage.setItem(KID_KEY,JSON.stringify({parentPhone:parentPhone,nickname:nickname||'孩子'}))}catch(e){}
@@ -682,7 +682,7 @@ function startKidSession(parentPhone,nickname){
   document.getElementById('usAvatar').textContent=(nickname||'孩').charAt(0);
   document.getElementById('usName').textContent=nickname||'孩子';
   applyRoleUI();
-  showKidRecordsView(); // 孩子端直接落在记录页（无首页/tabBar）
+  showKidHomeView(); // 孩子端直接落在打卡页（记录页已移除，无首页/tabBar）
   syncPull(parentPhone).then(function(data){
     ad=data;
     renderAll(ad);
@@ -708,17 +708,18 @@ function kidAutoRefresh(phone){
     document.addEventListener('visibilitychange',function(){if(!document.hidden&&sessionRole==='kid')refresh()});
   }
 }
-// 孩子端视图切换：显示记录页，轻量导航（记录/商城）高亮记录
-function showKidRecordsView(){
+// 孩子端视图切换：默认落在打卡页（记录页已移除），轻量导航高亮打卡
+function showKidHomeView(){
   var pages=document.querySelectorAll('.pg');
   for(var i=0;i<pages.length;i++) pages[i].classList.remove('on');
-  document.getElementById('p-records').classList.add('on');
+  document.getElementById('p-checkin').classList.add('on');
   var tabs=document.querySelectorAll('#kidTb .ti');
   for(var j=0;j<tabs.length;j++) tabs[j].classList.remove('on');
-  document.getElementById('kt-records').classList.add('on');
-  curTab='records';
+  document.getElementById('kt-checkin').classList.add('on');
+  curTab='checkin';
+  ckPullAt=0;ckShow();
 }
-// 角色相关的界面开关：孩子端隐藏 CTA/设置页签/家长 tabBar，显示孩子轻量导航（记录/商城）
+// 角色相关的界面开关：孩子端隐藏 CTA/设置页签/家长 tabBar，显示孩子轻量导航（商城/打卡/专注/报告）
 function applyRoleUI(){
   var kid=sessionRole==='kid';
   document.getElementById('ctaSec').style.display=kid?'none':'';
@@ -902,7 +903,6 @@ function renderQuickLogin(){
 function renderAll(data){
   ad=data;
   renderHome();
-  renderRecords();
   renderSettings();
   if(sessionRole==='kid'&&typeof renderShopKid==='function')renderShopKid(); /* 孩子端总积分在商城页：整页刷新时要一起更新，否则会停在打开那一刻的数字 */
   if(typeof renderKidGoal==='function')renderKidGoal(); /* 孩子端愿望进度：记录页顶部 + 商城页，同步后必须跟着刷新 */
@@ -912,21 +912,14 @@ function renderAll(data){
 var curTab='home';
 var sectionState={}; // 设置页折叠状态（内存变量，照 v3：刷新后重置，不用 localStorage）
 var scoreType='up';
-var dateRangeStart=minRecordDate(); // 记录页默认筛选：近一周（今天-6 ~ 今天），仅初始化一次，用户改后以用户为准
-var dateRangeEnd=today();
-var curTypeFilter='所有';
 var selectedDay=null;   // 周概览选中的日期：联动记录分数默认日期 & 首页当日记录视图（null=今天）
 
-// Date picker state
-var dpMonth=new Date();
-var dpSelectedStart=null;
-var dpSelectedEnd=null;
-
 function st(tab){
+  if(tab==='records')return; // 记录页已移除（双端），旧入口调用一律忽略
   if(sessionRole==='kid'){
-    // 孩子端页签：记录 / 商城 / 打卡 / 专注 / 报告（刷题、娱乐、设置仅家长端开放，孩子端无入口，此处双保险拦截）
+    // 孩子端页签：商城 / 打卡 / 专注 / 报告（记录、刷题、娱乐、设置仅家长端开放，孩子端无入口，此处双保险拦截）
     if(tab==='quiz'||tab==='fun'||tab==='settings')return;
-    if(tab!=='records'&&tab!=='shop'&&tab!=='checkin'&&tab!=='focus'&&tab!=='report')return;
+    if(tab!=='shop'&&tab!=='checkin'&&tab!=='focus'&&tab!=='report')return;
     if(tab==='focus')fxShow(); /* 不 return：继续走下方面板切换与页签高亮 */
     var pages=document.querySelectorAll('.pg');
     for(var i=0;i<pages.length;i++) pages[i].classList.remove('on');
@@ -983,7 +976,6 @@ function render(){
   if(ad&&sessionRole!=='kid'&&ad.totalPoints!==rdSumScore(ad)){ad.totalPoints=rdSumScore(ad);sd(ad)} // 打开即自愈：总分≠流水加总时自动校正（修复历史漂移）
   document.getElementById('hd').textContent=fd(today());
   renderHome();
-  renderRecords();
   renderSettings();
   // 孩子端商城页在屏时，跟随数据刷新总积分与奖励列表
   if(sessionRole==='kid'&&curTab==='shop')renderShopKid();

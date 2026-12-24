@@ -69,9 +69,8 @@ test('连续打卡：今天还没打卡时从昨天往前算，中断即清零',
 test('徽章墙展示：仅报告页展示完整徽章墙；孩子端记录页不再展示“我的徽章”条', async () => {
   const html = (await import('fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const css = (await import('fs')).readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  const pRec = html.slice(html.indexOf('id="p-records"'), html.indexOf('id="p-shop"'));
   const pRep = html.slice(html.indexOf('id="p-report"'), html.indexOf('id="p-checkin"'));
-  assert.ok(!pRec.includes('id="achRec"'), '孩子端记录页已移除徽章条容器');
+  assert.ok(!html.includes('id="p-records"'), '记录页已整体移除');
   assert.ok(pRep.includes('id="achReport"'), '报告页有徽章墙容器');
   assert.ok(html.includes('ach.js?v='), '引入 ach.js');
   assert.ok(css.includes('.ach-grid{') && css.includes('.ach-i.on{'), '徽章墙样式已定义');
