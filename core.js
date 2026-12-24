@@ -953,6 +953,7 @@ function st(tab){
   if(tab==='focus'){fxShow();}
   if(tab==='quiz')qzShow();
   if(tab==='fun')funShow(); // 娱乐页：早餐转盘
+  if(tab==='settings'&&typeof funRender==='function')funRender(); // 设置页：早餐选项管理区（已从娱乐页挪来）
   if(tab==='report')renderReport(); // 报告页：先按当前内存数据渲染，拉取完成后刷新
   var pages=document.querySelectorAll('.pg');
   for(var i=0;i<pages.length;i++) pages[i].classList.remove('on');
@@ -987,5 +988,6 @@ function render(){
   // 孩子端商城页在屏时，跟随数据刷新总积分与奖励列表
   if(sessionRole==='kid'&&curTab==='shop')renderShopKid();
   if(curTab==='fun'&&typeof funRender==='function')funRender(); // 娱乐页：同步/配置变化后刷新转盘选项
+  if(curTab==='settings'&&typeof funRender==='function')funRender(); // 设置页：同步/配置变化后刷新早餐选项管理区
   renderKidGoal();
 }

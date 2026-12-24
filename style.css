@@ -743,7 +743,9 @@ body.kid-mode{padding-bottom:72px}
 .fw-chips{display:flex;flex-wrap:wrap;gap:8px}
 .fw-chip{display:inline-flex;align-items:center;gap:2px;background:var(--fill);border:1px solid var(--line);border-radius:var(--r-full);padding:5px 6px 5px 11px;font:500 13px/1.4 var(--ff);color:var(--ink);max-width:100%}
 body.kid-mode .fw-chip{padding:5px 11px}
-body.kid-mode #fwOptSec{display:none} /* 孩子端不展示早餐选项管理区，只保留转盘 */
+body.kid-mode #fwOptSec{display:none} /* 孩子端不展示早餐选项管理区（入口在设置页，孩子端本就没有设置页） */
+.fw-set-body{padding-bottom:14px}
+.fw-set-foot{display:flex;justify-content:flex-end;margin-top:8px}
 .fw-chip>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:128px}
 .fw-chip button{width:22px;height:22px;flex:none;border:0;border-radius:var(--r-full);background:transparent;color:var(--ink3);font:700 11px/1 var(--ff);cursor:pointer;display:flex;align-items:center;justify-content:center}
 .fw-chip button:hover{background:var(--danger-mid);color:var(--danger-deep)}

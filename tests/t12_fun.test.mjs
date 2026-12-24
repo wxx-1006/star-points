@@ -440,3 +440,30 @@ test('转盘记录双端同步合并：按 id 并集去重、不随配置时间�
   assert.equal(cap.data.funLog[99].id, 'r1', '保留时间最新的记录');
   assert.equal(cap.data.funLog[0].id, 'l21', '丢弃最旧的 21 条记录');
 });
+
+test('早餐选项管理入口挪到设置页：设置页可折叠管理，娱乐页只保留转盘/结果/记录', async () => {
+  const html = (await import('fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const pFun = html.slice(html.indexOf('id="p-fun"'), html.indexOf('id="p-quiz"'));
+  const pSet = html.slice(html.indexOf('id="p-settings"'), html.indexOf('id="tbMain"'));
+  assert.ok(!pFun.includes('fwOptSec') && !pFun.includes('fwInput'), '娱乐页不再包含早餐选项管理区');
+  assert.ok(pSet.includes('id="fwOptSec"') && pSet.includes('id="fwOpts"') && pSet.includes('id="fwInput"'), '早餐选项管理区在设置页内');
+  assert.ok(pSet.includes('早餐选项管理') && pSet.includes("toggleSection(this,'fun_main')"), '设置页以可折叠分组展示');
+
+  const w = await parent({ funPool: ['包子', '油条'] });
+  assert.ok(w.document.getElementById('p-settings').contains(w.document.getElementById('fwOptSec')), '选项区归属设置页');
+  assert.ok(!w.document.getElementById('p-fun').contains(w.document.getElementById('fwOptSec')), '选项区不在娱乐页');
+  assert.equal(w.document.getElementById('fwOptSec').style.display, '', '家长端选项区可见');
+  assert.equal(w.document.getElementById('fwCnt').textContent, '2 项', '分组标题显示当前选项数量');
+  const inp = w.document.getElementById('fwInput');
+  inp.value = '小米粥,豆浆';
+  w.funAddOption();
+  assert.equal(w.document.getElementById('fwCnt').textContent, '4 项', '设置页选项数随添加更新');
+  assert.ok(w.document.getElementById('fwOpts').innerHTML.includes('小米粥'), '设置页列出新选项');
+  assert.ok(w.document.getElementById('fwWheel').innerHTML.includes('小米粥'), '娱乐页转盘同步更新');
+
+  /* 孩子端：无设置页入口，选项区仍隐藏，娱乐页仅剩转盘 + 结果 + 记录 */
+  const k = await kid({ funPool: ['包子'] });
+  assert.equal(k.document.getElementById('fwOptSec').style.display, 'none', '孩子端选项区隐藏');
+  assert.ok(k.document.getElementById('fwHisSec'), '孩子端仍可看转盘记录');
+  assert.equal(k.document.getElementById('p-settings').className.includes('on'), false, '孩子端不进入设置页');
+});

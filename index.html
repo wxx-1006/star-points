@@ -9,7 +9,7 @@
 <title>赚星账本</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='8' y='36' width='84' height='56' rx='14' fill='%231F5FBF'/><circle cx='34' cy='36' r='13' fill='%231F5FBF'/><circle cx='66' cy='36' r='13' fill='%231F5FBF'/></svg>">
-<link rel="stylesheet" href="style.css?v=1.8.12">
+<link rel="stylesheet" href="style.css?v=1.8.13">
 </head>
 <body>
 
@@ -126,19 +126,6 @@
       <div id="fwHis"></div>
     </div>
   </div>
-  <div class="sec" id="fwOptSec">
-    <div class="fw-card">
-      <div class="fw-opt-h">
-        <span class="fw-opt-t">早餐选项</span>
-        <button type="button" class="fw-link" id="fwResetBtn" onclick="funResetPool()">恢复默认</button>
-      </div>
-      <div id="fwOpts"></div>
-      <div class="fw-add" id="fwAddRow">
-        <input type="text" id="fwInput" maxlength="120" placeholder="多个用逗号隔开，如：包子,豆浆" onkeydown="funInputKey(event)">
-        <button type="button" onclick="funAddOption()">添加</button>
-      </div>
-    </div>
-  </div>
 </div>
 
 <div class="pg" id="p-quiz">
@@ -239,6 +226,21 @@
         <div class="sgh" onclick="toggleSection(this,'shop_main')"><div class="sgt"><span class="gh-dot" style="background:var(--yellow)" aria-hidden="true"></span>兑换项管理<span class="cnt" id="shopCnt"></span></div><span class="arr" aria-hidden="true"></span></div>
         <div class="sgc" id="ssi"></div>
         <button class="add-inline" onclick="sam('shop')">＋ 添加兑换项</button>
+      </div>
+    </div>
+    <div class="sec" id="fwOptSec">
+      <div class="sg">
+        <div class="sgh" onclick="toggleSection(this,'fun_main')"><div class="sgt"><span class="gh-dot" style="background:var(--green)" aria-hidden="true"></span>早餐选项管理<span class="cnt" id="fwCnt"></span></div><span class="arr" aria-hidden="true"></span></div>
+        <div class="sgc">
+          <div class="fw-set-body">
+            <div id="fwOpts"></div>
+            <div class="fw-add" id="fwAddRow">
+              <input type="text" id="fwInput" maxlength="120" placeholder="多个用逗号隔开，如：包子,豆浆" onkeydown="funInputKey(event)">
+              <button type="button" onclick="funAddOption()">添加</button>
+            </div>
+            <div class="fw-set-foot"><button type="button" class="fw-link" id="fwResetBtn" onclick="funResetPool()">恢复默认</button></div>
+          </div>
+        </div>
       </div>
     </div>
     <div class="sec">
@@ -628,13 +630,13 @@
 
 <!-- ?v= 版本号：GitHub Pages 的静态资源默认缓存 10 分钟，改了代码不换版本号，
      手机/平板会继续跑旧 JS（表现为「改了半天没生效、问题反复」）。每次发版把 v 往上加一位。 -->
-<script src="quiz.js?v=1.8.12"></script>
-<script src="core.js?v=1.8.12"></script>
-<script src="sync.js?v=1.8.12"></script>
-<script src="ledger.js?v=1.8.12"></script>
-<script src="checkin.js?v=1.8.12"></script>
-<script src="focus-sync.js?v=1.8.12"></script>
-<script src="fun.js?v=1.8.12"></script>
+<script src="quiz.js?v=1.8.13"></script>
+<script src="core.js?v=1.8.13"></script>
+<script src="sync.js?v=1.8.13"></script>
+<script src="ledger.js?v=1.8.13"></script>
+<script src="checkin.js?v=1.8.13"></script>
+<script src="focus-sync.js?v=1.8.13"></script>
+<script src="fun.js?v=1.8.13"></script>
 <script>
 // 初始化：检查登录状态（孩子会话优先，其次家长会话）
 (function init(){

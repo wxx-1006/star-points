@@ -180,11 +180,12 @@ function funRender(){
   if(sub)sub.textContent='共 '+pool.length+' 个选项 · 转一转，早餐不纠结';
   var btn=document.getElementById('fwSpin');
   if(btn){btn.disabled=false;btn.textContent=funLast?'再来':'开始';}
-  var addRow=document.getElementById('fwAddRow'),resetBtn=document.getElementById('fwResetBtn'),optSec=document.getElementById('fwOptSec');
+  var addRow=document.getElementById('fwAddRow'),resetBtn=document.getElementById('fwResetBtn'),optSec=document.getElementById('fwOptSec'),cnt=document.getElementById('fwCnt');
   var parent=sessionRole==='parent';
-  if(optSec)optSec.style.display=parent?'':'none'; // 孩子端整块早餐选项区不展示，只保留转盘
+  if(optSec)optSec.style.display=parent?'':'none'; // 孩子端不展示早餐选项区（入口已挪到设置页，孩子端无设置页）
   if(addRow)addRow.style.display=parent?'':'none';
   if(resetBtn)resetBtn.style.display=parent?'':'none';
+  if(cnt)cnt.textContent=pool.length+' 项';
   funHisRender();
 }
 /* ===== 转盘记录：追加写入账号桶 funLog，随账本同步并集合并；
