@@ -327,3 +327,116 @@ test('家长端批量添加：逗号（中英文）/顿号/分号分隔一次拆
   k.funAddOption();
   assert.deepEqual(arr(k.ad.funPool), ['包子'], '孩子端批量添加同样被拦截');
 });
+
+test('转盘记录：每次落定记录角色/时间/结果，下方列表最新在前，超过 5 条可展开全部', async () => {
+  const html = (await import('fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="fwHisSec"') && html.includes('id="fwHis"'), '娱乐页有转盘记录区');
+  const css = (await import('fs')).readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.fw-his-i{') && css.includes('.fw-role.parent{background:var(--primary-mid)') && css.includes('.fw-role.kid{background:var(--success-mid)'), '记录行与双端角色徽章样式已定义');
+
+  const w = await parent({ funPool: ['包子', '油条', '小米粥'] });
+  assert.ok(w.document.getElementById('fwHis').textContent.includes('还没有转盘记录'), '初始为空态');
+  assert.equal(w.document.getElementById('fwHisMore').style.display, 'none', '空态不显示展开按钮');
+
+  const before = Date.now();
+  for (let i = 0; i < 6; i++) {
+    w.funSpin();
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  const after = Date.now();
+  const logs = arr(w.ad.funLog);
+  assert.equal(logs.length, 6, '转 6 次记 6 条');
+  for (let i = 0; i < logs.length; i++) {
+    const x = logs[i];
+    assert.ok(x.id && x.id.startsWith('fw_'), '记录有唯一 id');
+    assert.equal(x.r, 'parent', '家长端转的记录角色为 parent');
+    assert.ok(x.t >= before && x.t <= after, '记录转盘时间');
+    assert.ok(w.funOpts().includes(x.n), '记录结果为当前选项之一：' + x.n);
+  }
+  const saved = JSON.parse(w.localStorage.getItem(w.userKey(PHONE)));
+  assert.equal(saved.funLog.length, 6, '记录随账号桶落盘');
+
+  const htmlHis = w.document.getElementById('fwHis').innerHTML;
+  assert.equal((htmlHis.match(/class="fw-his-i"/g) || []).length, 5, '默认只显示最近 5 条');
+  assert.ok(htmlHis.includes('家长端') && !htmlHis.includes('孩子端'), '显示角色为家长端');
+  assert.ok(htmlHis.indexOf(logs[5].n) <= htmlHis.indexOf(logs[1].n), '最新记录排在最前');
+  const d = new Date(logs[5].t);
+  const expectTime = (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  assert.ok(htmlHis.includes(expectTime), '显示转盘时间（月日）');
+
+  const more = w.document.getElementById('fwHisMore');
+  assert.equal(more.style.display, '', '超过 5 条显示展开按钮');
+  assert.ok(more.textContent.includes('6'), '按钮标注总条数');
+  w.funHisToggle();
+  assert.equal((w.document.getElementById('fwHis').innerHTML.match(/class="fw-his-i"/g) || []).length, 6, '展开后显示全部 6 条');
+  assert.ok(w.document.getElementById('fwHisList').classList.contains('all'), '展开列表可滚动');
+  assert.equal(more.textContent, '收起');
+  w.funHisToggle();
+  assert.equal((w.document.getElementById('fwHis').innerHTML.match(/class="fw-his-i"/g) || []).length, 5, '再点收起');
+});
+
+test('孩子端转盘记录：角色记为 kid、本机落盘并以 allowKid 通道推送；推送成功清待推，失败保留待补推', async () => {
+  const w = await kid({ funPool: ['包子', '油条'] });
+  const calls = [];
+  let resolveFirst = null;
+  w.getSyncToken = () => 'tok_test';
+  w.syncPush = (d, allowKid) => {
+    calls.push({ allowKid, role: d.funLog && d.funLog[d.funLog.length - 1] && d.funLog[d.funLog.length - 1].r });
+    return new Promise((res) => { if (!resolveFirst) resolveFirst = res; });
+  };
+  w.funSpin();
+  await new Promise((r) => setTimeout(r, 700));
+  const logs = arr(w.ad.funLog);
+  assert.equal(logs.length, 1, '孩子端转动后也记一条');
+  assert.equal(logs[0].r, 'kid', '角色为孩子端 kid');
+  assert.ok(logs[0].n === '包子' || logs[0].n === '油条', '结果正确');
+  const saved = JSON.parse(w.localStorage.getItem(w.userKey(PHONE)));
+  assert.equal(saved.funLog[0].r, 'kid', '孩子端记录落本机账号桶');
+  assert.equal(calls.length, 1, '触发一次推送');
+  assert.equal(calls[0].allowKid, true, '走孩子端允许推送通道');
+  assert.equal(calls[0].role, 'kid');
+  assert.equal(w.funKidHasPending(), true, '推送未完成前保留待推标记');
+  assert.ok(w.document.getElementById('fwHis').innerHTML.includes('孩子端'), '记录区显示孩子端徽章');
+  assert.ok(w.document.getElementById('fwHisSec').style.display !== 'none', '孩子端可见转盘记录区');
+
+  resolveFirst(true);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(w.funKidHasPending(), false, '推送成功后清除孩子端待推标记');
+
+  /* 推送失败：标记保留，联网/拉取后自动补推 */
+  w.syncPush = () => Promise.resolve(false);
+  w.funSpin();
+  await new Promise((r) => setTimeout(r, 700));
+  assert.equal(arr(w.ad.funLog).length, 2, '失败也先记本机');
+  assert.equal(w.funKidHasPending(), true, '失败保留待推标记');
+  let retried = 0;
+  w.syncPush = (d, allowKid) => { retried++; return Promise.resolve(true); };
+  w.retryPendingSync();
+  assert.equal(retried, 1, '待推时自动补推孩子端记录');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(w.funKidHasPending(), false, '补推成功后清除标记');
+});
+
+test('转盘记录双端同步合并：按 id 并集去重、不随配置时间戳覆盖、保留最近 100 条', async () => {
+  const w = await parent({ funPool: ['包子'] });
+  const local = mkAd({ cfgAt: 1000, funPool: ['包子'], funLog: [{ id: 'a', t: 100, r: 'parent', n: '包子' }, { id: 'b', t: 300, r: 'kid', n: '油条' }] });
+  const remote = mkAd({ cfgAt: 9000, funPool: ['面条'], funLog: [{ id: 'b', t: 300, r: 'kid', n: '油条' }, { id: 'c', t: 200, r: 'kid', n: '豆浆' }] });
+  const pull = w.mergeAccountData(local, remote, 'pull');
+  assert.equal(pull.data.funPool[0], '面条', '配置仍按较新时间戳覆盖');
+  assert.deepEqual(arr(pull.data.funLog).map((x) => x.id), ['a', 'c', 'b'], '记录按 id 去重并按时间升序合并（不受 cfgAt 影响）');
+  assert.equal(pull.changed, true, '吸收远端记录标记为有变更');
+
+  const push = w.mergeAccountData(remote, local, 'push');
+  assert.deepEqual(arr(push.data.funLog).map((x) => x.id), ['a', 'c', 'b'], '推送合并同样保留双端记录');
+  assert.equal(push.data.funPool[0], '面条', '推送时本地配置时间戳更新，保留本地配置');
+
+  const same = w.mergeAccountData(local, mkAd({ cfgAt: 1000, funLog: [{ id: 'a', t: 100, r: 'parent', n: '包子' }] }), 'pull');
+  assert.deepEqual(arr(same.data.funLog).map((x) => x.id), ['a', 'b'], '相同记录不重复追加');
+
+  const many = [];
+  for (let i = 0; i < 120; i++) many.push({ id: 'l' + i, t: i, r: 'parent', n: '包子' });
+  const cap = w.mergeAccountData(mkAd({ funLog: many }), mkAd({ funLog: [{ id: 'r1', t: 500, r: 'kid', n: '油条' }] }), 'pull');
+  assert.equal(cap.data.funLog.length, 100, '合并后最多保留 100 条');
+  assert.equal(cap.data.funLog[99].id, 'r1', '保留时间最新的记录');
+  assert.equal(cap.data.funLog[0].id, 'l21', '丢弃最旧的 21 条记录');
+});

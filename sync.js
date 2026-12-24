@@ -18,7 +18,11 @@ function retryPendingSync(){
   if(!currentUser||!ad)return;
   if(!getSyncToken())return;
   if(sessionRole==='parent'){syncPush(ad);return}
-  if(sessionRole==='kid'&&typeof ckKidHasPendingAward==='function'&&ckKidHasPendingAward())syncPush(ad,true);
+  if(sessionRole==='kid'&&((typeof ckKidHasPendingAward==='function'&&ckKidHasPendingAward())||(typeof funKidHasPending==='function'&&funKidHasPending()))){
+    syncPush(ad,true).then(function(ok){
+      if(ok&&typeof funKidHasPending==='function'&&funKidHasPending()&&typeof funKidPendingClear==='function')funKidPendingClear();
+    });
+  }
 }
 // 网络恢复即补推
 window.addEventListener('online',function(){retryPendingSync()});
@@ -103,6 +107,17 @@ function mergeAccountData(loc,rem,mode){ // mode='pull' 时配置时间戳相同
   var re0=isArr(rem.exchanges)?rem.exchanges:[];
   for(i=0;i<re0.length;i++){var e0=re0[i];if(e0&&e0.id&&!ids[e0.id]&&!del['e:'+e0.id]){m.exchanges.push(e0);ids[e0.id]=1;changed=true}}
   if(tombChange)changed=true;
+  // —— 娱乐转盘记录 funLog 并集（追加型：按 id 去重，双端各转各的都能保留；不吃 cfgAt 覆盖）——
+  var funBefore=JSON.stringify(m.funLog||null);
+  var flIds={},fl=[];
+  var lf=isArr(m.funLog)?m.funLog:[];
+  for(i=0;i<lf.length;i++){var f0=lf[i];if(!f0||!f0.id||flIds[f0.id])continue;flIds[f0.id]=1;fl.push(f0)}
+  var rf0=isArr(rem.funLog)?rem.funLog:[];
+  for(i=0;i<rf0.length;i++){var f1=rf0[i];if(!f1||!f1.id||flIds[f1.id])continue;flIds[f1.id]=1;fl.push(f1)}
+  fl.sort(function(a,b){return (a.t||0)-(b.t||0)||(a.id<b.id?-1:(a.id>b.id?1:0))});
+  if(fl.length>100)fl=fl.slice(-100); // 只保留最近 100 条，两端裁剪规则一致可收敛
+  m.funLog=fl;
+  if(JSON.stringify(m.funLog)!==funBefore)changed=true;
   // —— 流水排序 + 总分重算（totalPoints 恒 = Σrecords.score − Σexchanges.cost）——
   var byTime=function(a,b){if(a.date!==b.date)return a.date<b.date?-1:1;return (a.timestamp||0)-(b.timestamp||0)};
   m.records.sort(byTime);m.exchanges.sort(byTime);
@@ -317,6 +332,7 @@ function syncPush(data,allowKid){
   }).then(function(res){
     if(res.ok){
       syncStatus='synced';syncErr='';clearPendingSync();
+      if(sessionRole==='kid'&&typeof funKidPendingClear==='function')funKidPendingClear();
       if(res.extra&&res.extra.changed){ // 合并吸收了远端独有数据：回写本地并刷新界面
         try{localStorage.setItem(userKey(currentUser),JSON.stringify(res.merged))}catch(e){}
         if(ad===data){ad=res.merged;if(sessionRole==='kid'){try{renderAll(ad)}catch(e){}}}

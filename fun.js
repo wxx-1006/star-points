@@ -4,8 +4,10 @@
    转盘用内联 SVG 画扇区（无图片、无第三方库），旋转只改 transform，低刺激无闪烁。 */
 var FUN_DEFAULT=['包子 + 豆浆','油条 + 豆浆','小米粥 + 鸡蛋','三明治 + 牛奶','煎饼果子','馄饨','番茄鸡蛋面','鸡蛋饼'];
 var FUN_MAX=12;
+var FUN_LOG_MAX=100; // 转盘记录只保留最近 100 条（与 sync.js 合并裁剪一致）
 var FUN_COLORS=8; // 与 style.css 的 .fw-c0 ~ .fw-c7 一一对应（均为白字对比度 ≥4.5:1 的深色）
-var funRot=0,funSpinning=false,funLast='',funLastIdx=-1,funTimer=null;
+var funRot=0,funSpinning=false,funLast='',funLastIdx=-1,funTimer=null,funHisOpen=false;
+var FUN_KID_PENDING_KEY='sp_fun_kid_pending';
 
 function funNorm(arr){
   var out=[];
@@ -183,7 +185,78 @@ function funRender(){
   if(optSec)optSec.style.display=parent?'':'none'; // 孩子端整块早餐选项区不展示，只保留转盘
   if(addRow)addRow.style.display=parent?'':'none';
   if(resetBtn)resetBtn.style.display=parent?'':'none';
+  funHisRender();
 }
+/* ===== 转盘记录：追加写入账号桶 funLog，随账本同步并集合并；
+   每条 {id,t,r('parent'|'kid'),n(结果)}；双端各自抽的记录都保留，不随选项配置互相覆盖 ===== */
+function funLogList(){
+  var raw=(typeof ad!=='undefined'&&ad&&Object.prototype.toString.call(ad.funLog)==='[object Array]')?ad.funLog:[];
+  var out=[];
+  for(var i=0;i<raw.length;i++){
+    var x=raw[i];
+    if(!x||typeof x!=='object'||!x.n)continue;
+    out.push({id:String(x.id||''),t:Number(x.t)||0,r:(x.r==='kid'?'kid':'parent'),n:String(x.n)});
+  }
+  return out;
+}
+function funKidHasPending(){try{return localStorage.getItem(FUN_KID_PENDING_KEY)==='1'}catch(e){return false}}
+function funKidPendingMark(){try{localStorage.setItem(FUN_KID_PENDING_KEY,'1')}catch(e){}}
+function funKidPendingClear(){try{localStorage.removeItem(FUN_KID_PENDING_KEY)}catch(e){}}
+function funLogAdd(name){
+  if(!name)return false;
+  var d=(typeof ad!=='undefined'&&ad)?ad:(typeof ld==='function'?ld():null);
+  if(!d)return false;
+  var now=Date.now();
+  var role=sessionRole==='kid'?'kid':'parent';
+  var rec={id:'fw_'+now+'_'+Math.random().toString(36).slice(2,7),t:now,r:role,n:String(name)};
+  var list=funLogList();
+  list.push(rec);
+  list.sort(function(a,b){return a.t-b.t});
+  if(list.length>FUN_LOG_MAX)list=list.slice(-FUN_LOG_MAX);
+  d.funLog=list;
+  ad=d;
+  if(role==='kid'){
+    /* 孩子端只开放「自己抽的记录」上云：落本机 + 标记待推 + 立即合并推送（与盲盒同一条安全通道） */
+    if(typeof sdKid==='function')sdKid(d);
+    funKidPendingMark();
+    if(typeof getSyncToken==='function'&&getSyncToken()&&typeof syncPush==='function'){
+      syncPush(d,true).then(function(ok){if(ok)funKidPendingClear()});
+    }
+  }else if(typeof sd==='function'){
+    sd(d);
+  }
+  return true;
+}
+function funFmtTime(t){
+  var d=new Date(Number(t)||0),now=new Date();
+  var p2=function(n){return n<10?'0'+n:''+n};
+  var s=(d.getFullYear()===now.getFullYear()?'':d.getFullYear()+'年')+(d.getMonth()+1)+'月'+d.getDate()+'日 '+p2(d.getHours())+':'+p2(d.getMinutes());
+  return s;
+}
+function funHisHtml(){
+  var list=funLogList();
+  if(!list.length)return '<div class="fw-empty-tip">还没有转盘记录，转一次就记下来了</div>';
+  list=list.slice().reverse(); // 最新在前
+  var total=list.length,show=funHisOpen?list:list.slice(0,5),h='<div class="fw-his'+(funHisOpen?' all':'')+'" id="fwHisList">';
+  for(var i=0;i<show.length;i++){
+    var x=show[i],role=x.r==='kid'?'孩子端':'家长端';
+    h+='<div class="fw-his-i"><span class="fw-role '+x.r+'">'+role+'</span>'
+      +'<span class="fw-his-n">'+escHtml(x.n)+'</span>'
+      +'<span class="fw-his-t">'+funFmtTime(x.t)+'</span></div>';
+  }
+  return h+'</div>';
+}
+function funHisRender(){
+  var box=document.getElementById('fwHis'),more=document.getElementById('fwHisMore');
+  if(!box)return;
+  box.innerHTML=funHisHtml();
+  var total=funLogList().length;
+  if(more){
+    if(total>5){more.style.display='';more.textContent=funHisOpen?'收起':'全部 '+total+' 条'}
+    else more.style.display='none';
+  }
+}
+function funHisToggle(){funHisOpen=!funHisOpen;funHisRender()}
 function funShow(){funRender()}
 function funSavePool(pool){
   if(sessionRole!=='parent'||!ad)return false;
@@ -295,4 +368,6 @@ function funFinish(pool,k){
   if(btn){btn.disabled=false;btn.textContent='再来';}
   funShowResult(name);
   funOpenZoom(name);
+  funLogAdd(name); // 落定即记录：角色 + 时间 + 结果，并触发同步
+  funHisRender();
 }

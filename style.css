@@ -749,6 +749,15 @@ body.kid-mode #fwOptSec{display:none} /* 孩子端不展示早餐选项管理区
 .fw-chip button:hover{background:var(--danger-mid);color:var(--danger-deep)}
 .fw-chip button:active{background:var(--danger-mid-active)}
 .fw-empty-tip{font:var(--f-cap);color:var(--ink3);padding:4px 0}
+/* 转盘记录：最新在前，角色徽章（蓝=家长端 / 绿=孩子端）+ 结果 + 时间 */
+.fw-his{display:flex;flex-direction:column;gap:6px}
+.fw-his.all{max-height:240px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.fw-his-i{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--fill)}
+.fw-role{flex:none;font:700 11px/1 var(--ff);padding:4px 7px;border-radius:var(--r-full)}
+.fw-role.parent{background:var(--primary-mid);color:var(--primary-deep)}
+.fw-role.kid{background:var(--success-mid);color:var(--success-deep)}
+.fw-his-n{flex:1;min-width:0;font:600 13px/1.35 var(--ff);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fw-his-t{flex:none;font:var(--f-cap);color:var(--ink3);font-variant-numeric:tabular-nums;white-space:nowrap}
 .fw-add{display:flex;gap:8px;margin-top:12px}
 .fw-add input{flex:1;min-width:0;height:42px;border:1.5px solid transparent;border-radius:var(--r-s);background:var(--fill);padding:0 12px;font:var(--f-item);color:var(--ink);outline:none;transition:background .15s,border-color .15s}
 .fw-add input:focus{background:var(--card);border-color:var(--primary)}
