@@ -54,7 +54,7 @@ function rdSumScore(d){ // 总分唯一口径：Σrecords.score − Σexchanges.
 var gCfgSnap='';
 function sd(d){if(sessionRole==='kid')return;var phone=currentUser;if(!phone)return;
   try{
-    var confNow=JSON.stringify([d.wish||null,d.shopItems||null,d.upItems||null,d.downItems||null,d.ckBlindPool||null,d.funPool||null]);
+    var confNow=JSON.stringify([d.wish||null,d.shopItems||null,d.upItems||null,d.downItems||null,d.ckBlindPool||null,d.funPool||null,d.funWheels||null]);
     if(gCfgSnap&&gCfgSnap!==confNow)d.cfgAt=Date.now(); /* 配置变更打时间戳：多设备合并时据此取新侧 */
     gCfgSnap=confNow;
   }catch(e){}
@@ -717,6 +717,7 @@ function showKidRecordsView(){
   for(var j=0;j<tabs.length;j++) tabs[j].classList.remove('on');
   document.getElementById('kt-records').classList.add('on');
   curTab='records';
+  if(typeof achRefresh==='function')achRefresh();
 }
 // 角色相关的界面开关：孩子端隐藏 CTA/设置页签/家长 tabBar，显示孩子轻量导航（记录/商城）
 function applyRoleUI(){
@@ -906,6 +907,7 @@ function renderAll(data){
   renderSettings();
   if(sessionRole==='kid'&&typeof renderShopKid==='function')renderShopKid(); /* 孩子端总积分在商城页：整页刷新时要一起更新，否则会停在打开那一刻的数字 */
   if(typeof renderKidGoal==='function')renderKidGoal(); /* 孩子端愿望进度：记录页顶部 + 商城页，同步后必须跟着刷新 */
+  if(typeof achRefresh==='function')achRefresh(); /* 成就徽章随整页刷新 */
 }
 
 var curTab='home';
@@ -987,6 +989,7 @@ function render(){
   // 孩子端商城页在屏时，跟随数据刷新总积分与奖励列表
   if(sessionRole==='kid'&&curTab==='shop')renderShopKid();
   if(curTab==='fun'&&sessionRole==='parent'&&typeof funRender==='function')funRender(); // 娱乐页（仅家长端）：同步/配置变化后刷新转盘选项
-  if(curTab==='settings'&&typeof funRender==='function')funRender(); // 设置页：同步/配置变化后刷新早餐选项管理区
+  if(curTab==='settings'&&typeof funRender==='function')funRender(); // 设置页：同步/配置变化后刷新转盘管理区
+  if(typeof achRefresh==='function')achRefresh(); // 成就徽章：孩子端记录页顶部 + 报告页徽章墙
   renderKidGoal();
 }

@@ -9,7 +9,7 @@
 <title>赚星账本</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='8' y='36' width='84' height='56' rx='14' fill='%231F5FBF'/><circle cx='34' cy='36' r='13' fill='%231F5FBF'/><circle cx='66' cy='36' r='13' fill='%231F5FBF'/></svg>">
-<link rel="stylesheet" href="style.css?v=1.8.15">
+<link rel="stylesheet" href="style.css?v=1.9.0">
 </head>
 <body>
 
@@ -54,6 +54,8 @@
 
 <!-- 记录 -->
 <div class="pg" id="p-records">
+  <!-- 孩子端记录页顶部：我的徽章（矮条横向滚动，仅孩子端显示；由 ach.js 渲染） -->
+  <div id="achRec" class="ach-wrap"></div>
   <div class="kid-sync-bar" id="kidSyncBar" style="display:none"></div>
   <div class="dtrig" onclick="openDatePicker()">
     <span class="dtrig-t" id="dateTriggerText">选择日期范围</span>
@@ -105,8 +107,9 @@
 <div class="pg" id="p-fun">
   <div class="fw-wrap">
     <div class="fw-head">
-      <div class="fw-title">明天早饭吃什么</div>
-      <div class="fw-sub" id="fwSub">转一转，早餐不纠结</div>
+      <div class="fw-tabs" id="fwWheelTabs" style="display:none"></div>
+      <div class="fw-title" id="fwTitle">明天早饭吃什么</div>
+      <div class="fw-sub" id="fwSub">转一转，不纠结</div>
     </div>
     <div class="fw-stage">
       <div class="fw-pointer" aria-hidden="true"></div>
@@ -165,6 +168,8 @@
 <!-- 报告（家长端）：周/月积分趋势 + 加分构成 + 刷题打卡与兑换统计（纯 CSS 图表） -->
 <div class="pg" id="p-report">
   <div class="ft" id="reportRangeTabs" style="padding-top:16px"></div>
+  <!-- 成就徽章墙（家长端报告页可看孩子已点亮/未点亮的徽章） -->
+  <div id="achReport" class="ach-wrap"></div>
   <div id="reportBody" style="padding-bottom:24px"></div>
 </div>
 
@@ -230,15 +235,30 @@
     </div>
     <div class="sec" id="fwOptSec">
       <div class="sg">
-        <div class="sgh" onclick="toggleSection(this,'fun_main')"><div class="sgt"><span class="gh-dot" style="background:var(--green)" aria-hidden="true"></span>早餐选项管理<span class="cnt" id="fwCnt"></span></div><span class="arr" aria-hidden="true"></span></div>
+        <div class="sgh" onclick="toggleSection(this,'fun_main')"><div class="sgt"><span class="gh-dot" style="background:var(--green)" aria-hidden="true"></span>转盘管理<span class="cnt" id="fwCnt"></span></div><span class="arr" aria-hidden="true"></span></div>
         <div class="sgc">
           <div class="fw-set-body">
+            <div class="fw-wtabs" id="fwSetTabs"></div>
+            <div class="fw-name-row">
+              <input type="text" id="fwNameInput" maxlength="12" placeholder="转盘名称" onkeydown="funNameKey(event)">
+              <button type="button" onclick="funRenameWheel()">保存名称</button>
+            </div>
             <div id="fwOpts"></div>
             <div class="fw-add" id="fwAddRow">
               <input type="text" id="fwInput" maxlength="120" placeholder="多个用逗号隔开，如：包子,豆浆" onkeydown="funInputKey(event)">
               <button type="button" onclick="funAddOption()">添加</button>
             </div>
-            <div class="fw-set-foot"><button type="button" class="fw-link" id="fwResetBtn" onclick="funResetPool()">恢复默认</button></div>
+            <div class="fw-set-foot">
+              <button type="button" class="fw-link" id="fwResetBtn" onclick="funResetPool()">恢复默认选项</button>
+              <button type="button" class="fw-link fw-link-danger" id="fwDelWheelBtn" onclick="funDeleteWheel()">删除当前转盘</button>
+            </div>
+            <div class="fw-new-row">
+              <div class="fw-new-t">新建转盘</div>
+              <div class="fw-add" id="fwNewRow">
+                <input type="text" id="fwNewName" maxlength="12" placeholder="如：周末去哪、家务分配" onkeydown="funNewKey(event)">
+                <button type="button" onclick="funNewWheel()">新建</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -567,6 +587,11 @@
 </div>
 
 <div class="to" id="toast"><span class="to-dot"></span><span id="toTx"></span></div>
+<div class="ck-cheer" id="ckCheer" role="status" aria-live="polite">
+  <div class="ck-cheer-ic" aria-hidden="true">✨</div>
+  <div class="ck-cheer-tx" id="ckCheerTx"></div>
+  <div class="ck-cheer-sub">已申请完成，等家长确认哦~</div>
+</div>
 <div class="co2" id="cd2">
   <div class="cb">
     <div class="ct2" id="ct2t">确认</div>
@@ -629,13 +654,14 @@
 
 <!-- ?v= 版本号：GitHub Pages 的静态资源默认缓存 10 分钟，改了代码不换版本号，
      手机/平板会继续跑旧 JS（表现为「改了半天没生效、问题反复」）。每次发版把 v 往上加一位。 -->
-<script src="quiz.js?v=1.8.15"></script>
-<script src="core.js?v=1.8.15"></script>
-<script src="sync.js?v=1.8.15"></script>
-<script src="ledger.js?v=1.8.15"></script>
-<script src="checkin.js?v=1.8.15"></script>
-<script src="focus-sync.js?v=1.8.15"></script>
-<script src="fun.js?v=1.8.15"></script>
+<script src="quiz.js?v=1.9.0"></script>
+<script src="core.js?v=1.9.0"></script>
+<script src="sync.js?v=1.9.0"></script>
+<script src="ledger.js?v=1.9.0"></script>
+<script src="checkin.js?v=1.9.0"></script>
+<script src="focus-sync.js?v=1.9.0"></script>
+<script src="ach.js?v=1.9.0"></script>
+<script src="fun.js?v=1.9.0"></script>
 <script>
 // 初始化：检查登录状态（孩子会话优先，其次家长会话）
 (function init(){

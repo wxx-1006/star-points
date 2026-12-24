@@ -41,7 +41,7 @@ test('娱乐页签入口：仅家长端有；孩子端无入口且切换被拦�
   const kidTb = html.slice(html.indexOf('id="kidTb"'), html.indexOf('<!-- 记录分数弹窗 -->'));
   assert.ok(!kidTb.includes("st('fun')") && kidTb.includes('id="kt-report"'), '孩子端导航只到报告为止');
   assert.ok(html.includes('id="p-fun"'), '有娱乐页面容器');
-  assert.ok(html.includes('<div class="fw-title">明天早饭吃什么</div>'), '标题为「明天早饭吃什么」');
+  assert.ok(html.includes('id="fwTitle"') && html.includes('>明天早饭吃什么</div>'), '标题为「明天早饭吃什么」');
   assert.ok(!html.includes('今天早餐吃什么'), '不再出现旧标题');
 
   const w = await parent();
@@ -118,8 +118,8 @@ test('家长端编辑选项：添加 / 去重 / 截断 / 上限 / 删除 / 清�
   /* 清空后保留空（不偷偷回退默认），转盘给出空态提示且不能转 */
   while (w.funOpts().length) w.funRemoveOption(0);
   assert.equal(w.ad.funPool.length, 0, '清空写入空数组');
-  assert.ok(w.document.getElementById('fwOpts').innerHTML.includes('还没有早餐选项'));
-  assert.ok(w.document.getElementById('fwWheel').innerHTML.includes('先在下方添加选项'));
+  assert.ok(w.document.getElementById('fwOpts').innerHTML.includes('还没有选项'));
+  assert.ok(w.document.getElementById('fwWheel').innerHTML.includes('去设置页添加选项'));
   w.funSpin();
   assert.equal(w.funSpinning, false, '没有选项不能转');
   assert.ok(toastText(w).includes('至少 2 个'));
@@ -317,7 +317,7 @@ test('家长端批量添加：逗号（中英文）/顿号/分号分隔一次拆
   inp.value = ' , ，、; ';
   w.funAddOption();
   assert.equal(w.ad.funPool.length, 9, '全是分隔符时不添加');
-  assert.ok(toastText(w).includes('请输入早餐选项'));
+  assert.ok(toastText(w).includes('请输入选项'));
 
   /* 超出上限：能加的加满，其余忽略并提示已添加数量 */
   const many = Array.from({ length: 11 }, (_, i) => '食物' + i);
@@ -457,23 +457,143 @@ test('早餐选项管理入口挪到设置页：设置页可折叠管理，娱�
   const pSet = html.slice(html.indexOf('id="p-settings"'), html.indexOf('id="tbMain"'));
   assert.ok(!pFun.includes('fwOptSec') && !pFun.includes('fwInput'), '娱乐页不再包含早餐选项管理区');
   assert.ok(pSet.includes('id="fwOptSec"') && pSet.includes('id="fwOpts"') && pSet.includes('id="fwInput"'), '早餐选项管理区在设置页内');
-  assert.ok(pSet.includes('早餐选项管理') && pSet.includes("toggleSection(this,'fun_main')"), '设置页以可折叠分组展示');
+  assert.ok(pSet.includes('转盘管理') && pSet.includes("toggleSection(this,'fun_main')"), '设置页以可折叠分组展示');
+  assert.ok(pSet.includes('id="fwWheelTabs"')===false && pSet.includes('id="fwSetTabs"') && pSet.includes('id="fwNameInput"') && pSet.includes('id="fwNewName"'), '设置页含转盘切换/改名/新建控件');
 
   const w = await parent({ funPool: ['包子', '油条'] });
   assert.ok(w.document.getElementById('p-settings').contains(w.document.getElementById('fwOptSec')), '选项区归属设置页');
   assert.ok(!w.document.getElementById('p-fun').contains(w.document.getElementById('fwOptSec')), '选项区不在娱乐页');
   assert.equal(w.document.getElementById('fwOptSec').style.display, '', '家长端选项区可见');
-  assert.equal(w.document.getElementById('fwCnt').textContent, '2 项', '分组标题显示当前选项数量');
+  assert.equal(w.document.getElementById('fwCnt').textContent, '1 个转盘', '分组标题显示转盘数量');
   const inp = w.document.getElementById('fwInput');
   inp.value = '小米粥,豆浆';
   w.funAddOption();
-  assert.equal(w.document.getElementById('fwCnt').textContent, '4 项', '设置页选项数随添加更新');
+  assert.equal(w.document.getElementById('fwSub').textContent.includes('4 个选项'), true, '添加后选项数同步');
   assert.ok(w.document.getElementById('fwOpts').innerHTML.includes('小米粥'), '设置页列出新选项');
   assert.ok(w.document.getElementById('fwWheel').innerHTML.includes('小米粥'), '娱乐页转盘同步更新');
+  assert.ok(Array.isArray(w.ad.funWheels) && w.ad.funWheels[0].id === 'breakfast', '首次保存把老 funPool 落成默认转盘 funWheels');
 
   /* 孩子端：无设置页入口，选项区仍隐藏，娱乐页仅剩转盘 + 结果 + 记录 */
   const k = await kid({ funPool: ['包子'] });
   assert.equal(k.document.getElementById('fwOptSec').style.display, 'none', '孩子端选项区隐藏');
   assert.ok(k.document.getElementById('fwHisSec'), '孩子端仍可看转盘记录');
   assert.equal(k.document.getElementById('p-settings').className.includes('on'), false, '孩子端不进入设置页');
+});
+
+
+test('多场景转盘：新建 / 切换 / 改名 / 删除 / 上限，选项独立保存且默认转盘独立镜像旧字段', async () => {
+  const html = (await import('fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="fwWheelTabs"') && html.includes('id="fwSetTabs"') && html.includes('id="fwNameInput"') && html.includes('id="fwNewName"'), '娱乐页/设置页含多转盘控件');
+  const css = (await import('fs')).readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.fw-wtab{') && css.includes('.fw-wtab.on{background:var(--primary)') && css.includes('.fw-his-w{'), '多转盘页签与记录场景标签样式已定义');
+
+  const w = await parent({ funPool: ['包子', '油条'] });
+  const $ = (id) => w.document.getElementById(id);
+  assert.equal($('fwSetTabs').querySelectorAll('.fw-wtab').length, 1, '默认只有早餐转盘');
+  assert.equal($('fwWheelTabs').style.display, 'none', '单转盘不显示页签');
+  assert.equal($('fwCnt').textContent, '1 个转盘');
+  assert.equal($('fwDelWheelBtn').style.display, 'none', '单转盘不能删除');
+  assert.equal($('fwResetBtn').style.display, '', '默认转盘可恢复默认');
+
+  /* 新建转盘：空选项、自动选中、页面标题同步 */
+  $('fwNewName').value = '周末去哪';
+  w.funNewWheel();
+  assert.equal(w.ad.funWheels.length, 2, '新建后两个转盘');
+  assert.equal(w.ad.funWheels[1].name, '周末去哪');
+  assert.deepEqual(arr(w.ad.funWheels[1].pool), [], '新转盘选项为空');
+  assert.equal($('fwTitle').textContent, '周末去哪', '标题切到新转盘');
+  assert.equal($('fwWheelTabs').style.display, '', '多转盘显示切换页签');
+  assert.equal($('fwWheelTabs').querySelectorAll('.fw-wtab').length, 2);
+  assert.equal($('fwWheelTabs').querySelectorAll('.fw-wtab.on').length, 1, '只高亮当前转盘');
+  assert.equal($('fwDelWheelBtn').style.display, '', '多转盘可删除当前');
+  assert.equal($('fwResetBtn').style.display, 'none', '非默认转盘不显示恢复默认');
+  assert.ok($('fwWheel').innerHTML.includes('去设置页添加选项'), '空转盘引导去设置页添加');
+  assert.ok($('fwRes').textContent.includes('先在设置页添加'), '结果区空态提示去设置页');
+  w.funResetPool();
+  assert.deepEqual(arr(w.ad.funWheels[1].pool), [], '非默认转盘不能恢复早餐默认');
+
+  /* 在新转盘里批量加选项，不影响默认转盘与 funPool 镜像 */
+  $('fwInput').value = '公园,动物园,科技馆';
+  w.funAddOption();
+  assert.deepEqual(arr(w.ad.funWheels[1].pool), ['公园', '动物园', '科技馆'], '选项写入当前转盘');
+  assert.deepEqual(arr(w.ad.funPool), ['包子', '油条'], '旧字段 funPool 仍镜像默认转盘');
+  assert.ok($('fwWheel').innerHTML.includes('动物园'), '转盘扇区提示新选项');
+  const saved1 = JSON.parse(w.localStorage.getItem(w.userKey(PHONE)));
+  assert.equal(saved1.funWheels.length, 2, '多转盘配置随账号桶落盘');
+
+  /* 重名新建被拦截 */
+  $('fwNewName').value = '周末去哪';
+  w.funNewWheel();
+  assert.equal(w.ad.funWheels.length, 2, '重名不新建');
+  assert.ok(toastText(w).includes('同名'));
+
+  /* 改名 */
+  $('fwNameInput').value = ' 周末去哪儿 ';
+  w.funRenameWheel();
+  assert.equal(w.funCur().name, '周末去哪儿', '当前转盘改名成功并截掉首尾空格');
+  assert.equal($('fwTitle').textContent, '周末去哪儿');
+  assert.equal(w.ad.funWheels[0].name, '明天早饭吃什么', '其它转盘名不受影响');
+
+  /* 切换回默认转盘：选项、标题、恢复默认按钮都回来 */
+  w.funPickWheel(0);
+  assert.equal($('fwTitle').textContent, '明天早饭吃什么');
+  assert.deepEqual(arr(w.funOpts()), ['包子', '油条'], '默认转盘选项独立');
+  assert.equal($('fwResetBtn').style.display, '');
+  w.funPickWheel(0);
+
+  /* 切到新转盘转一次：结果的标签、记录场景字段与列表场景标签 */
+  w.funPickWheel(1);
+  w.funSpinDur = () => 20;
+  w.funSpin();
+  await new Promise((r) => setTimeout(r, 350));
+  const logs = arr(w.ad.funLog);
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].w, w.funCur().id, '记录携带转盘 id');
+  assert.equal(logs[0].wn, '周末去哪儿', '记录携带转盘名快照');
+  assert.ok(['公园', '动物园', '科技馆'].includes(logs[0].n));
+  assert.ok($('fwZoom').textContent.includes('这次抽到'), '非默认转盘结果标签为「这次抽到」');
+  assert.ok($('fwZoom').textContent.includes(logs[0].n));
+  assert.ok($('fwHis').innerHTML.includes('周末去哪儿'), '记录列表带场景标签');
+  assert.ok($('fwHis').innerHTML.includes(logs[0].n));
+
+  /* 转盘数量上限 6 */
+  for (let i = 0; i < 4; i++) { $('fwNewName').value = '场景' + i; w.funNewWheel(); }
+  assert.equal(w.ad.funWheels.length, 6, '可以建满 6 个');
+  $('fwNewName').value = '第七个';
+  w.funNewWheel();
+  assert.equal(w.ad.funWheels.length, 6, '超过 6 个不再新建');
+  assert.ok(toastText(w).includes('最多 6 个转盘'));
+
+  /* 删除当前转盘：走确认弹窗，确认后回到第一个转盘 */
+  w.funDeleteWheel();
+  assert.ok($('cd2').classList.contains('show'), '弹出删除确认');
+  w.ec();
+  assert.equal(w.ad.funWheels.length, 5, '确认后删除成功');
+  assert.equal(w.funCur().id, 'breakfast', '删除当前后自动回到第一个转盘');
+  assert.equal($('fwTitle').textContent, '明天早饭吃什么');
+  const saved2 = JSON.parse(w.localStorage.getItem(w.userKey(PHONE)));
+  assert.equal(saved2.funWheels.length, 5);
+});
+
+test('转盘配置同步：funWheels 随 cfgAt 整块取较新一侧，缺失时补采云端', async () => {
+  const w = await parent();
+  const mk = (o) => Object.assign({ records: [], exchanges: [], totalPoints: 0 }, o);
+  const wA = [{ id: 'breakfast', name: '明天早饭吃什么', pool: ['包子', '油条'] }];
+  const wB = [{ id: 'breakfast', name: '早饭', pool: ['面包'] }, { id: 'w1', name: '周末去哪', pool: ['公园', '动物园'] }];
+  const remoteNew = w.mergeAccountData(mk({ cfgAt: 1000, funWheels: wA }), mk({ cfgAt: 2000, funWheels: wB }), 'push');
+  assert.equal(remoteNew.data.funWheels.length, 2, '云端配置更新时取云端全部转盘');
+  assert.equal(remoteNew.data.funWheels[1].name, '周末去哪');
+  assert.equal(remoteNew.changed, true);
+
+  const localNew = w.mergeAccountData(mk({ cfgAt: 3000, funWheels: wB }), mk({ cfgAt: 2000, funWheels: wA }), 'pull');
+  assert.equal(localNew.data.funWheels.length, 2, '本地配置更新时保留本地');
+
+  const fill = w.mergeAccountData(mk({}), mk({ funWheels: wB }), 'pull');
+  assert.equal(fill.data.funWheels.length, 2, '本机从未配置时补采云端转盘');
+  assert.equal(fill.changed, true);
+
+  /* 老数据只有 funPool → 仍可作为默认转盘读取 */
+  const legacy = await parent({ funPool: ['煎饼', '豆浆'] });
+  assert.deepEqual(arr(legacy.funOpts()), ['煎饼', '豆浆'], '老 funPool 迁移为默认转盘选项');
+  assert.equal(legacy.funCur().name, '明天早饭吃什么');
 });

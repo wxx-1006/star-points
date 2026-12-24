@@ -586,7 +586,115 @@ document.addEventListener('visibilitychange',function(){ // 切回页面/切换�
   if(curTab==='checkin'){ckPullAt=0;ckShow()}
 });
 // —— 操作 ——
-var CK_CHEERS=['太棒了','做得真棒','今天又坚持啦','你真厉害','继续保持','为你点赞','好样的','自律小达人']; // 孩子提交打卡后的随机鼓励语
+// —— 打卡鼓励短句：孩子端点「我已完成」后，按任务与真实打卡数据随机弹出一句（39 句定稿，不新增同步字段）——
+var CK_CHEER_MS=2500;
+var ckCheerTimer=null,ckCheerRecent=[];
+function ckCheerWeek(ds){ // ds 所在自然周（周一~周日）
+  var d=new Date(ds+'T00:00:00'),off=(d.getDay()+6)%7;
+  d.setDate(d.getDate()-off);
+  var s=ckFmtD(d);
+  return {s:s,e:ckAddDays(s,6)};
+}
+function ckCheerHas(b,k,id){var st=b[k]&&b[k][id];return !!(st&&(st.c||st.d))} // 孩子已申请或家长已确认，都算孩子做了
+function ckCheerStats(viewDate,id){
+  var t=ckTaskById(id)||{name:''},b=ckBucket(),td=today(),week=ckCheerWeek(td);
+  var N=0,total=0,k;
+  for(k in b){
+    if(k==='_cfg'||k==='_blind')continue;
+    if(ckCheerHas(b,k,id)){total++;if(k>=week.s&&k<=week.e)N++}
+  }
+  /* 连续天数：从查看日期往前逐日看该任务是否完成；同一状态键只计一天（周末任务两天共用一个键） */
+  var K=0,seen={},step=viewDate;
+  for(var i=0;i<400;i++){
+    var kk=ckKeyFor(step,t);
+    if(seen[kk]){step=ckAddDays(step,-1);continue}
+    seen[kk]=1;
+    if(ckCheerHas(b,kk,id)){K++;step=ckAddDays(step,-1)}
+    else break;
+  }
+  var tasks=ckTasksFor(viewDate),done=0;
+  for(var j=0;j<tasks.length;j++){var tt=tasks[j];if(ckCheerHas(b,ckKeyFor(viewDate,tt),tt.id))done++}
+  var subj=(t.subj&&CK_SUBJ[t.subj])?CK_SUBJ[t.subj].n:'';
+  var wd=new Date(td+'T00:00:00').getDay();
+  return {
+    task:t.name||'这项任务',subj:subj,subjKey:t.subj||'other',min:t.min||0,
+    N:N,K:K,total:total,
+    done:done,totalT:tasks.length,left:Math.max(0,tasks.length-done),
+    today:viewDate===td,hour:new Date().getHours(),weekend:(wd===0||wd===6)
+  };
+}
+var CK_CHEER_TPL=[ // kind=num 表示含真实数字，挑选时优先
+  /* 一、本周次数型 */
+  {id:'n1',num:1,ok:function(c){return c.N>=2},f:function(c){return '本周「'+c.task+'」已经完成 '+c.N+' 次了，也太厉害了吧！'}},
+  {id:'n2',num:1,ok:function(c){return c.N>=2},f:function(c){return '「'+c.task+'」这周第 '+c.N+' 次打卡——你好像真的把它变成习惯了。'}},
+  {id:'n3',num:1,ok:function(c){return c.N>=3},f:function(c){return '数了数，这是你这周第 '+c.N+' 次完成「'+c.task+'」，稳定得有点让人佩服。'}},
+  {id:'n4',num:1,ok:function(c){return c.N>=2},f:function(c){return '又拿下一次「'+c.task+'」，这周已经 '+c.N+' 次，悄悄变强的感觉怎么样？'}},
+  {id:'n5',num:1,ok:function(c){return c.N>=1},f:function(c){return '「'+c.task+'」× '+c.N+'！这个数字，是你一次次点出来的。'}},
+  {id:'n6',num:1,ok:function(c){return c.N>=1},f:function(c){return '第 '+c.N+' 次完成「'+c.task+'」，别人还在说“明天开始”，你已经在路上了。'}},
+  /* 二、连续坚持型 */
+  {id:'k7',num:1,ok:function(c){return c.K>=2},f:function(c){return '连续 '+c.K+' 天完成「'+c.task+'」，这份坚持比加分还珍贵。'}},
+  {id:'k8',num:1,ok:function(c){return c.K>=2&&c.today},f:function(c){return '今天也没有断掉「'+c.task+'」，已经连着 '+c.K+' 天啦。'}},
+  {id:'k9',num:1,ok:function(c){return c.K>=3},f:function(c){return '连着 '+c.K+' 天了，习惯正在悄悄长出来，别停呀。'}},
+  {id:'k10',num:1,ok:function(c){return c.K>=2},f:function(c){return '「'+c.task+'」连续 '+c.K+' 天打卡！嘴上不说，行动倒是很诚实嘛。'}},
+  {id:'k11',num:1,ok:function(c){return c.K>=2},f:function(c){return '第 '+c.K+' 天坚持「'+c.task+'」——最难的不是开始，是像你这样一直没放弃。'}},
+  {id:'k12',num:1,ok:function(c){return c.K>=3},f:function(c){return '连续 '+c.K+' 天，你已经把「'+c.task+'」从“任务”做成了“日常”。'}},
+  /* 三、今日进度型 */
+  {id:'p13',num:1,ok:function(c){return c.today&&c.left>=1&&c.done>=1},f:function(c){return '今天第 '+c.done+' 项任务搞定！离全部完成只差 '+c.left+' 项了。'}},
+  {id:'p14',num:1,ok:function(c){return c.today&&c.left>=1&&c.done>=2},f:function(c){return '今天已经拿下 '+c.done+' 项，状态在线哦。'}},
+  {id:'p15',num:1,ok:function(c){return c.today&&c.left>=1},f:function(c){return '这一项完成，今天的清单又短了一截，剩下的 '+c.left+' 项慢慢来。'}},
+  {id:'p16',num:1,ok:function(c){return c.today&&c.totalT>=1&&c.left===0},f:function(c){return '今天 '+c.totalT+' 项任务全部完成，收工！给自己鼓个掌吧。'}},
+  {id:'p17',num:1,ok:function(c){return c.today&&c.left>=1},f:function(c){return '「'+c.task+'」完成，今天还剩 '+c.left+' 项——不着急，一件一件来。'}},
+  /* 四、任务 / 学科专属感 */
+  {id:'t18',num:0,ok:function(c){return c.today&&!!c.subj&&c.subjKey!=='other'},f:function(c){return c.subj+'任务「'+c.task+'」拿下，今天脑子转得挺快嘛。'}},
+  {id:'t19',num:1,ok:function(c){return c.min>0},f:function(c){return '专注 '+c.min+' 分钟的「'+c.task+'」结束，这份耐心值得记一功。'}},
+  {id:'t20',num:0,ok:function(){return true},f:function(c){return '搞定「'+c.task+'」！这个任务以后可以进你的“擅长清单”了。'}},
+  {id:'t21',num:0,ok:function(){return true},f:function(c){return '「'+c.task+'」+1，小任务也能攒出大进步。'}},
+  {id:'t22',num:0,ok:function(){return true},f:function(c){return '每次做「'+c.task+'」都这么认真，这点真的很难得。'}},
+  {id:'t23',num:0,ok:function(){return true},f:function(c){return '「'+c.task+'」完成 ✅ 今天的你，比昨天又多会了一点点。'}},
+  /* 五、幽默 / 夸张型 */
+  {id:'h24',num:0,ok:function(){return true},f:function(c){return '叮！检测到「'+c.task+'」已完成，认真值 +1。'}},
+  {id:'h25',num:0,ok:function(){return true},f:function(c){return '你完成「'+c.task+'」的速度，比我转早餐转盘还快。'}},
+  {id:'h26',num:0,ok:function(c){return c.today},f:function(c){return '今日「'+c.task+'」已拿下，谁是这个家最自律的小孩？我不说。'}},
+  {id:'h27',num:0,ok:function(){return true},f:function(c){return '「'+c.task+'」完成，连我都想给你鼓掌——虽然我没有手。'}},
+  {id:'h28',num:0,ok:function(){return true},f:function(c){return '又一个任务倒下了：「'+c.task+'」，已确认击败。'}},
+  {id:'h29',num:0,ok:function(){return true},f:function(c){return '这么认真地完成「'+c.task+'」，奖励你一句：今天你超酷的。'}},
+  /* 六、互动提问 / 成长型 */
+  {id:'q30',num:0,ok:function(){return true},f:function(c){return '完成「'+c.task+'」的感觉怎么样？是不是比开始之前轻松多了？'}},
+  {id:'q31',num:1,ok:function(c){return c.N>=1},f:function(c){return '这周「'+c.task+'」已经 '+c.N+' 次了，下周要不要试试挑战 '+(c.N+1)+' 次？'}},
+  {id:'q32',num:0,ok:function(){return true},f:function(c){return '做完「'+c.task+'」啦，今天最想为自己骄傲的一件小事是什么？'}},
+  {id:'q33',num:0,ok:function(){return true},f:function(c){return '如果给这次「'+c.task+'」打分，你给自己几颗星？'}},
+  {id:'q34',num:1,ok:function(c){return c.total>=2},f:function(c){return '累计完成「'+c.task+'」'+c.total+' 次了，这个数字还在往上长。'}},
+  {id:'q35',num:0,ok:function(c){return c.total===1},f:function(c){return '第一次完成「'+c.task+'」？记住这一刻，好的开始已经出现了。'}},
+  {id:'q36',num:1,ok:function(c){return c.total>=2},f:function(c){return '累计 '+c.total+' 次「'+c.task+'」，坚持这件事，你做得明明白白。'}},
+  /* 七、时间场景型 */
+  {id:'w37',num:0,ok:function(c){return c.today&&c.hour<11},f:function(c){return '这么早就把「'+c.task+'」完成了，今天开头很漂亮。'}},
+  {id:'w38',num:0,ok:function(c){return c.today&&c.hour>=19},f:function(c){return '晚上还记得「'+c.task+'」，忙了一天也没忘，真靠谱。'}},
+  {id:'w39',num:0,ok:function(c){return c.today&&c.weekend},f:function(c){return '周末还在完成「'+c.task+'」，难怪你越来越厉害。'}}
+];
+function ckCheerPick(st){
+  var all=[],i,x;
+  for(i=0;i<CK_CHEER_TPL.length;i++){x=CK_CHEER_TPL[i];if(x.ok(st))all.push(x)}
+  var pool=all.filter(function(o){return ckCheerRecent.indexOf(o.id)<0}); // 不连着重复最近 4 句
+  if(!pool.length)pool=all;
+  var np=pool.filter(function(o){return o.num}); // 有真实数字时优先展示
+  if(np.length&&Math.random()<0.7)pool=np;
+  var p=pool[Math.min(pool.length-1,Math.floor(Math.random()*pool.length))]||CK_CHEER_TPL[0];
+  ckCheerRecent.push(p.id);
+  if(ckCheerRecent.length>4)ckCheerRecent.shift();
+  return p.f(st);
+}
+function ckCheerShow(st){
+  var el=document.getElementById('ckCheer'),tx=document.getElementById('ckCheerTx');
+  if(!el||!tx)return;
+  var msg='';try{msg=ckCheerPick(st)}catch(e){}
+  if(!msg)return;
+  tx.textContent=msg;
+  el.classList.remove('show');
+  void el.offsetWidth; // 连续点击时重启动画
+  el.classList.add('show');
+  if(ckCheerTimer)clearTimeout(ckCheerTimer);
+  ckCheerTimer=setTimeout(function(){el.classList.remove('show');ckCheerTimer=null},CK_CHEER_MS);
+}
 function ckClaim(ds,id){ // 孩子端：我已完成（=申请，不计完成，待家长确认）
   if(sessionRole!=='kid')return;
   if(!ckEditable(ckDate)){toast('只能补做今天和前两天的任务','err');return}
@@ -595,8 +703,7 @@ function ckClaim(ds,id){ // 孩子端：我已完成（=申请，不计完成，
   if(st.d)return;
   b[ds]=b[ds]||{};b[ds][id]={c:1,d:0,r:st.r||0,dd:today(),t:Date.now()}; /* dd=实际申请日：周末任务两天共用状态，加分记实际完成日 */
   ckSaveBucket(b);ckQueue();ckShow();
-  var cheer=CK_CHEERS[Math.floor(Math.random()*CK_CHEERS.length)];
-  toast(cheer+'！已申请完成，等家长确认哦~','ok');
+  ckCheerShow(ckCheerStats(ckDate,id)); // 按任务与真实打卡数据弹一句鼓励（2.5 秒自动收起）
 }
 function ckConfirm(ds,id){ // 家长端：确认完成（可不经孩子申请直接确认）→ 完成 + 发放原分值（今天/昨天同权）
   if(sessionRole!=='parent')return;
