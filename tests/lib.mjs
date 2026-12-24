@@ -15,7 +15,7 @@ export const notFoundFetch = () => Promise.resolve({ ok: false, status: 404, jso
 
 /* 拆分后 index.html 里是 <script src="xxx.js">，jsdom 默认不加载外部脚本；
    这里把业务脚本内联回 HTML 让其按原顺序执行（quiz.js 保持 src，jsdom 跳过，与拆分前行为一致） */
-const INLINE_FILES = ['core.js', 'sync.js', 'ledger.js', 'checkin.js', 'focus-sync.js', 'ach.js', 'fun.js'];
+const INLINE_FILES = ['core.js', 'sync.js', 'ledger.js', 'checkin.js', 'focus-sync.js', 'fun.js'];
 
 /** 加载 index.html 到 jsdom（默认 fetch 全部 404，不触网） */
 export async function loadIndex(opts = {}) {

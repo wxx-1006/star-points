@@ -63,5 +63,6 @@ test('移除记录页后：旧入口 st(\'records\') 被忽略，孩子端默认
 
   k.st('report');
   assert.ok(k.document.getElementById('p-report').classList.contains('on'), '孩子端报告页仍可进入');
-  assert.ok(k.document.getElementById('achReport').querySelectorAll('.ach-i').length === 12, '报告页徽章墙正常');
+  assert.ok(k.document.getElementById('reportBody').innerHTML.length > 0, '报告内容正常渲染');
+  assert.equal(k.document.getElementById('achReport'), null, '报告页成就徽章已移除');
 });

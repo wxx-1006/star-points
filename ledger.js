@@ -875,7 +875,6 @@ function renderReport(){
   var body=document.getElementById('reportBody');
   if(!body)return;
   renderReportTabs();
-  if(typeof achRefresh==='function')achRefresh(); /* 报告页顶部成就徽章墙 */
   if(!ad){body.innerHTML='';return} // 孩子端开放只读查看：数据来自家长桶（syncPull 已拉取）
   // 计算日期范围（custom 用自定义区间，其余快捷区间终点=今天）
   var startD=new Date();

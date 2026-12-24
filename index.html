@@ -9,7 +9,7 @@
 <title>赚星账本</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='8' y='36' width='84' height='56' rx='14' fill='%231F5FBF'/><circle cx='34' cy='36' r='13' fill='%231F5FBF'/><circle cx='66' cy='36' r='13' fill='%231F5FBF'/></svg>">
-<link rel="stylesheet" href="style.css?v=1.9.2">
+<link rel="stylesheet" href="style.css?v=1.9.3">
 </head>
 <body>
 
@@ -157,8 +157,6 @@
 <!-- 报告（家长端）：周/月积分趋势 + 加分构成 + 刷题打卡与兑换统计（纯 CSS 图表） -->
 <div class="pg" id="p-report">
   <div class="ft" id="reportRangeTabs" style="padding-top:16px"></div>
-  <!-- 成就徽章墙（家长端报告页可看孩子已点亮/未点亮的徽章） -->
-  <div id="achReport" class="ach-wrap"></div>
   <div id="reportBody" style="padding-bottom:24px"></div>
 </div>
 
@@ -628,14 +626,13 @@
 
 <!-- ?v= 版本号：GitHub Pages 的静态资源默认缓存 10 分钟，改了代码不换版本号，
      手机/平板会继续跑旧 JS（表现为「改了半天没生效、问题反复」）。每次发版把 v 往上加一位。 -->
-<script src="quiz.js?v=1.9.2"></script>
-<script src="core.js?v=1.9.2"></script>
-<script src="sync.js?v=1.9.2"></script>
-<script src="ledger.js?v=1.9.2"></script>
-<script src="checkin.js?v=1.9.2"></script>
-<script src="focus-sync.js?v=1.9.2"></script>
-<script src="ach.js?v=1.9.2"></script>
-<script src="fun.js?v=1.9.2"></script>
+<script src="quiz.js?v=1.9.3"></script>
+<script src="core.js?v=1.9.3"></script>
+<script src="sync.js?v=1.9.3"></script>
+<script src="ledger.js?v=1.9.3"></script>
+<script src="checkin.js?v=1.9.3"></script>
+  <script src="focus-sync.js?v=1.9.3"></script>
+  <script src="fun.js?v=1.9.3"></script>
 <script>
 // 初始化：检查登录状态（孩子会话优先，其次家长会话）
 (function init(){

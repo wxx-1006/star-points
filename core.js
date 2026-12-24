@@ -905,8 +905,7 @@ function renderAll(data){
   renderHome();
   renderSettings();
   if(sessionRole==='kid'&&typeof renderShopKid==='function')renderShopKid(); /* 孩子端总积分在商城页：整页刷新时要一起更新，否则会停在打开那一刻的数字 */
-  if(typeof renderKidGoal==='function')renderKidGoal(); /* 孩子端愿望进度：记录页顶部 + 商城页，同步后必须跟着刷新 */
-  if(typeof achRefresh==='function')achRefresh(); /* 成就徽章随整页刷新 */
+  if(typeof renderKidGoal==='function')renderKidGoal(); /* 孩子端愿望进度：商城页，同步后必须跟着刷新 */
 }
 
 var curTab='home';
@@ -981,6 +980,5 @@ function render(){
   if(sessionRole==='kid'&&curTab==='shop')renderShopKid();
   if(curTab==='fun'&&sessionRole==='parent'&&typeof funRender==='function')funRender(); // 娱乐页（仅家长端）：同步/配置变化后刷新转盘选项
   if(curTab==='settings'&&typeof funRender==='function')funRender(); // 设置页：同步/配置变化后刷新转盘管理区
-  if(typeof achRefresh==='function')achRefresh(); // 成就徽章：报告页顶部徽章墙
   renderKidGoal();
 }
