@@ -34,10 +34,12 @@ async function kid(extra) {
 const toastText = (w) => w.document.getElementById('toTx').textContent;
 const arr = (a) => Array.from(a); // jsdom 跨 realm 数组转成本地数组，便于 deepEqual
 
-test('娱乐页签入口：家长端与孩子端都有，切过去显示早餐转盘页并高亮自身', async () => {
+test('娱乐页签入口：仅家长端有；孩子端无入口且切换被拦截', async () => {
   const html = (await import('fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('id="tabFun"') && html.includes('data-tab="fun"'), '家长端有娱乐页签');
-  assert.ok(html.includes('id="kt-fun"'), '孩子端有娱乐页签');
+  assert.ok(!html.includes('id="kt-fun"'), '孩子端不再有娱乐页签入口');
+  const kidTb = html.slice(html.indexOf('id="kidTb"'), html.indexOf('<!-- 记录分数弹窗 -->'));
+  assert.ok(!kidTb.includes("st('fun')") && kidTb.includes('id="kt-report"'), '孩子端导航只到报告为止');
   assert.ok(html.includes('id="p-fun"'), '有娱乐页面容器');
   assert.ok(html.includes('<div class="fw-title">明天早饭吃什么</div>'), '标题为「明天早饭吃什么」');
   assert.ok(!html.includes('今天早餐吃什么'), '不再出现旧标题');
@@ -48,10 +50,15 @@ test('娱乐页签入口：家长端与孩子端都有，切过去显示早餐�
   assert.ok(w.document.querySelector('#tbMain .ti[data-tab="fun"]').classList.contains('on'), '家长端娱乐页签高亮');
   assert.ok(w.document.querySelectorAll('#tbMain .ti.on').length === 1, '只高亮当前页签');
 
+  /* 孩子端：函数层双保险拦截，即使代码里调用 st('fun') 也进不去 */
   const k = await kid();
+  k.showKidRecordsView();
   k.st('fun');
-  assert.ok(k.document.getElementById('p-fun').classList.contains('on'), '孩子端可进入娱乐页');
-  assert.ok(k.document.getElementById('kt-fun').classList.contains('on'), '孩子端娱乐页签高亮');
+  assert.ok(!k.document.getElementById('p-fun').classList.contains('on'), '孩子端不能进入娱乐页');
+  assert.ok(k.document.getElementById('p-records').classList.contains('on'), '孩子端仍停在记录页');
+  assert.equal(k.curTab, 'records', '当前页签不被改成 fun');
+  const js = (await import('fs')).readFileSync(new URL('../core.js', import.meta.url), 'utf8');
+  assert.ok(js.includes("if(tab==='quiz'||tab==='fun'||tab==='settings')return;"), '孩子端页签切换拦截 fun');
 });
 
 test('默认转盘：8 个默认早餐选项画成 8 个扇区，标签与列表一致', async () => {

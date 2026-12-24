@@ -9,7 +9,7 @@
 <title>赚星账本</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='8' y='36' width='84' height='56' rx='14' fill='%231F5FBF'/><circle cx='34' cy='36' r='13' fill='%231F5FBF'/><circle cx='66' cy='36' r='13' fill='%231F5FBF'/></svg>">
-<link rel="stylesheet" href="style.css?v=1.8.13">
+<link rel="stylesheet" href="style.css?v=1.8.14">
 </head>
 <body>
 
@@ -305,13 +305,12 @@
   <div class="ti" id="tabSettings" data-tab="settings" onclick="st('settings')"><span class="t-ico"><span class="tico-sliders" aria-hidden="true"><i></i><i></i></span></span><span class="tl">设置</span></div>
 </div>
 
-<!-- Tab Bar（孩子端轻量导航：记录/商城/打卡/专注/报告，applyRoleUI 切换显隐） -->
+<!-- Tab Bar（孩子端轻量导航：记录/商城/打卡/专注/报告，applyRoleUI 切换显隐；娱乐页仅家长端开放） -->
 <div class="tb" id="kidTb" style="display:none">
   <div class="ti on" id="kt-records" onclick="st('records')"><span class="t-ico"><span class="tico-list" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="tl">记录</span></div>
   <div class="ti" id="kt-shop" onclick="st('shop')"><span class="t-ico"><span class="tico-brick" aria-hidden="true"></span></span><span class="tl">商城</span></div>
   <div class="ti" id="kt-checkin" onclick="st('checkin')"><span class="t-ico"><span class="tico-quiz" aria-hidden="true"></span></span><span class="tl">打卡</span></div>
   <div class="ti" id="kt-focus" onclick="st('focus')"><span class="t-ico"><span class="tico-quiz" aria-hidden="true"></span></span><span class="tl">专注</span></div>
-  <div class="ti" id="kt-fun" onclick="st('fun')"><span class="t-ico"><span class="tico-fun" aria-hidden="true"><i></i><i></i></span></span><span class="tl">娱乐</span></div>
   <div class="ti" id="kt-report" onclick="st('report')"><span class="t-ico"><span class="tico-chart" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="tl">报告</span></div>
 </div>
 
@@ -630,13 +629,13 @@
 
 <!-- ?v= 版本号：GitHub Pages 的静态资源默认缓存 10 分钟，改了代码不换版本号，
      手机/平板会继续跑旧 JS（表现为「改了半天没生效、问题反复」）。每次发版把 v 往上加一位。 -->
-<script src="quiz.js?v=1.8.13"></script>
-<script src="core.js?v=1.8.13"></script>
-<script src="sync.js?v=1.8.13"></script>
-<script src="ledger.js?v=1.8.13"></script>
-<script src="checkin.js?v=1.8.13"></script>
-<script src="focus-sync.js?v=1.8.13"></script>
-<script src="fun.js?v=1.8.13"></script>
+<script src="quiz.js?v=1.8.14"></script>
+<script src="core.js?v=1.8.14"></script>
+<script src="sync.js?v=1.8.14"></script>
+<script src="ledger.js?v=1.8.14"></script>
+<script src="checkin.js?v=1.8.14"></script>
+<script src="focus-sync.js?v=1.8.14"></script>
+<script src="fun.js?v=1.8.14"></script>
 <script>
 // 初始化：检查登录状态（孩子会话优先，其次家长会话）
 (function init(){

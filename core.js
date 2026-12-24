@@ -923,11 +923,10 @@ var dpSelectedEnd=null;
 
 function st(tab){
   if(sessionRole==='kid'){
-    // 孩子端页签：记录 / 商城 / 打卡 / 专注 / 娱乐 / 报告（刷题仍仅家长端开放，孩子端无入口，此处双保险拦截）
-    if(tab==='quiz')return;
-    if(tab!=='records'&&tab!=='shop'&&tab!=='checkin'&&tab!=='focus'&&tab!=='fun'&&tab!=='report')return;
+    // 孩子端页签：记录 / 商城 / 打卡 / 专注 / 报告（刷题、娱乐、设置仅家长端开放，孩子端无入口，此处双保险拦截）
+    if(tab==='quiz'||tab==='fun'||tab==='settings')return;
+    if(tab!=='records'&&tab!=='shop'&&tab!=='checkin'&&tab!=='focus'&&tab!=='report')return;
     if(tab==='focus')fxShow(); /* 不 return：继续走下方面板切换与页签高亮 */
-    if(tab==='fun')funShow();
     var pages=document.querySelectorAll('.pg');
     for(var i=0;i<pages.length;i++) pages[i].classList.remove('on');
     document.getElementById('p-'+tab).classList.add('on');
@@ -987,7 +986,7 @@ function render(){
   renderSettings();
   // 孩子端商城页在屏时，跟随数据刷新总积分与奖励列表
   if(sessionRole==='kid'&&curTab==='shop')renderShopKid();
-  if(curTab==='fun'&&typeof funRender==='function')funRender(); // 娱乐页：同步/配置变化后刷新转盘选项
+  if(curTab==='fun'&&sessionRole==='parent'&&typeof funRender==='function')funRender(); // 娱乐页（仅家长端）：同步/配置变化后刷新转盘选项
   if(curTab==='settings'&&typeof funRender==='function')funRender(); // 设置页：同步/配置变化后刷新早餐选项管理区
   renderKidGoal();
 }
