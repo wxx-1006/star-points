@@ -339,7 +339,8 @@ test('转盘记录：每次落定记录角色/时间/结果，下方列表最新
   const html = (await import('fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('id="fwHisSec"') && html.includes('id="fwHis"'), '娱乐页有转盘记录区');
   const css = (await import('fs')).readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  assert.ok(css.includes('.fw-his-i{') && css.includes('.fw-role.parent{background:var(--primary-mid)') && css.includes('.fw-role.kid{background:var(--success-mid)'), '记录行与双端角色徽章样式已定义');
+  assert.ok(css.includes('.fw-his-i{') && css.includes('.fw-his-n{') && css.includes('.fw-his-t{'), '记录行与结果/时间样式已定义');
+  assert.ok(!css.includes('.fw-role'), '不再有家长端/孩子端角色徽章样式');
 
   const w = await parent({ funPool: ['包子', '油条', '小米粥'] });
   assert.ok(w.document.getElementById('fwHis').textContent.includes('还没有转盘记录'), '初始为空态');
@@ -365,7 +366,8 @@ test('转盘记录：每次落定记录角色/时间/结果，下方列表最新
 
   const htmlHis = w.document.getElementById('fwHis').innerHTML;
   assert.equal((htmlHis.match(/class="fw-his-i"/g) || []).length, 5, '默认只显示最近 5 条');
-  assert.ok(htmlHis.includes('家长端') && !htmlHis.includes('孩子端'), '显示角色为家长端');
+  assert.ok(!htmlHis.includes('家长端') && !htmlHis.includes('孩子端') && !htmlHis.includes('fw-role'), '不展示家长端/孩子端角色');
+  assert.ok(htmlHis.includes(logs[5].n), '展示转盘结果');
   assert.ok(htmlHis.indexOf(logs[5].n) <= htmlHis.indexOf(logs[1].n), '最新记录排在最前');
   const d = new Date(logs[5].t);
   const expectTime = (d.getMonth() + 1) + '月' + d.getDate() + '日';
@@ -403,7 +405,8 @@ test('孩子端转盘记录：角色记为 kid、本机落盘并以 allowKid 通
   assert.equal(calls[0].allowKid, true, '走孩子端允许推送通道');
   assert.equal(calls[0].role, 'kid');
   assert.equal(w.funKidHasPending(), true, '推送未完成前保留待推标记');
-  assert.ok(w.document.getElementById('fwHis').innerHTML.includes('孩子端'), '记录区显示孩子端徽章');
+  assert.ok(w.document.getElementById('fwHis').innerHTML.includes(logs[0].n), '记录区显示结果');
+  assert.ok(!w.document.getElementById('fwHis').innerHTML.includes('孩子端'), '记录区不再显示孩子端角色');
   assert.ok(w.document.getElementById('fwHisSec').style.display !== 'none', '孩子端可见转盘记录区');
 
   resolveFirst(true);

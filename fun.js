@@ -240,8 +240,8 @@ function funHisHtml(){
   list=list.slice().reverse(); // 最新在前
   var total=list.length,show=funHisOpen?list:list.slice(0,5),h='<div class="fw-his'+(funHisOpen?' all':'')+'" id="fwHisList">';
   for(var i=0;i<show.length;i++){
-    var x=show[i],role=x.r==='kid'?'孩子端':'家长端';
-    h+='<div class="fw-his-i"><span class="fw-role '+x.r+'">'+role+'</span>'
+    var x=show[i];
+    h+='<div class="fw-his-i">'
       +'<span class="fw-his-n">'+escHtml(x.n)+'</span>'
       +'<span class="fw-his-t">'+funFmtTime(x.t)+'</span></div>';
   }
