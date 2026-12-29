@@ -642,7 +642,7 @@ test('孩子端可自行抽盲盒：当场入账（写打卡桶 + 写一条账�
   w.ckSaveBucket(b);
   w.ad.ckBlindPool = [{ n: '专属奖励', p: 15 }];
   const before = w.ad.records.length;
-  w.ckBlindboxOpen();
+  await w.ckBlindboxOpen();
   const after = JSON.parse(w.localStorage.getItem('sp_ck__' + PHONE));
   assert.ok(after._blind, '抽取结果写入打卡桶（家长端兜底兑现用）');
   assert.equal(after._blind.pts, 15, '记录随机到的分值');
@@ -657,7 +657,7 @@ test('孩子端可自行抽盲盒：当场入账（写打卡桶 + 写一条账�
   assert.equal(w.ad.totalPoints, 15, '本机总分立即到账');
   assert.equal(w.ckBlindIsThisWeek(), true, '本周已抽，不能重复抽');
   /* 再抽一次：应被拦下，不会写第二条 */
-  w.ckBlindboxOpen();
+  await w.ckBlindboxOpen();
   assert.equal(w.ad.records.filter((r) => r.itemId === 'ck_blindbox').length, 1, '重复抽不产生第二条流水');
   assert.equal(w.ad.totalPoints, 15, '总分不重复累加');
   /* 孩子端也能看到抽盲盒按钮/已抽提示，而不是「让家长帮你抽」 */
@@ -733,7 +733,7 @@ test('孩子端抽盲盒后经同步合并，家长端仍能正常兑现（完�
   }
   kid.ckSaveBucket(b);
   kid.ad.ckBlindPool = [{ n: '孩子奖励', p: 12 }];
-  kid.ckBlindboxOpen();
+  await kid.ckBlindboxOpen();
   const saved = JSON.parse(kid.localStorage.getItem('sp_ck__' + PHONE));
   /* 模拟同步往返：本地与云端都有 _blind */
   const merged = kid.ckMergeAll(saved, JSON.parse(JSON.stringify(saved)));
@@ -798,7 +798,7 @@ test('孩子端账本尚未加载(ad=null)时抽盲盒不崩溃且状态锁定',
   }
   w.ckSaveBucket(b);
   w.ad = null; /* 模拟孩子端刚登录、账本同步尚未返回 */
-  w.ckBlindboxOpen(); /* 不应抛错 */
+  await w.ckBlindboxOpen(); /* 不应抛错 */
   const after = JSON.parse(w.localStorage.getItem('sp_ck__' + PHONE));
   assert.ok(after._blind, '_blind 已写入打卡桶');
   assert.equal(typeof after._blind.pts, 'number', '分值保持数字');

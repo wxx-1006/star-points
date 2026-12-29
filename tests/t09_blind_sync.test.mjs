@@ -83,7 +83,7 @@ test('孩子端抽盲盒 → 当场入账并推到云端；家长端拉取后靠
   kid.ad.ckBlindPool = [{ n: '运气不错+5分', p: 5 }];
   seedLastWeekFull(kid);
 
-  kid.ckBlindboxOpen();
+  await kid.ckBlindboxOpen();
   await sleep(120); /* 等 PUT 落地 */
 
   assert.equal(kid.ad.totalPoints, 40, '孩子端本机当场 +5（35+5）');
@@ -145,7 +145,7 @@ test('孩子端推送失败：保持待推标记，下次拉取自动补推（�
   kid.ad.ckBlindPool = [{ n: '+5 分', p: 5 }];
   seedLastWeekFull(kid);
 
-  kid.ckBlindboxOpen();
+  await kid.ckBlindboxOpen();
   await sleep(150);
   assert.equal(kid.ad.totalPoints, 5, '本机已到账');
   assert.equal(kid.localStorage.getItem('sp_sync_pending'), '1', '保持待推标记');

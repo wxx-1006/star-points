@@ -682,6 +682,7 @@ function startKidSession(parentPhone,nickname){
   document.getElementById('usAvatar').textContent=(nickname||'孩').charAt(0);
   document.getElementById('usName').textContent=nickname||'孩子';
   applyRoleUI();
+  ad=ld(); // 先用本机缓存账本撑住首屏（含家长配置的盲盒奖池等），云端同步回来后再刷新
   showKidHomeView(); // 孩子端直接落在打卡页（记录页已移除，无首页/tabBar）
   syncPull(parentPhone).then(function(data){
     ad=data;
@@ -906,6 +907,7 @@ function renderAll(data){
   renderSettings();
   if(sessionRole==='kid'&&typeof renderShopKid==='function')renderShopKid(); /* 孩子端总积分在商城页：整页刷新时要一起更新，否则会停在打开那一刻的数字 */
   if(typeof renderKidGoal==='function')renderKidGoal(); /* 孩子端愿望进度：商城页，同步后必须跟着刷新 */
+  if(sessionRole==='kid'&&curTab==='checkin'&&typeof ckShow==='function')ckShow(); /* 拉取账本后刷新打卡页（盲盒奖池/已抽状态） */
 }
 
 var curTab='home';
@@ -981,4 +983,5 @@ function render(){
   if(curTab==='fun'&&sessionRole==='parent'&&typeof funRender==='function')funRender(); // 娱乐页（仅家长端）：同步/配置变化后刷新转盘选项
   if(curTab==='settings'&&typeof funRender==='function')funRender(); // 设置页：同步/配置变化后刷新转盘管理区
   renderKidGoal();
+  if(sessionRole==='kid'&&curTab==='checkin'&&typeof ckShow==='function')ckShow(); /* 孩子端账本/配置更新后刷新打卡页（盲盒奖池/已抽状态） */
 }

@@ -282,7 +282,8 @@ function ckBlindboxHtml(){
   return '<div style="margin:10px 16px 0"><button class="bn bn-p" style="height:42px;width:100%" onclick="ckBlindboxOpen()">🎁 抽全勤盲盒（上周全勤）</button></div>'; /* 家长端和孩子端都能自己抽 */
 }
 function ckBlindPool(){ // 盲盒奖励池（家长端可在设置页配置；未配置时用默认）
-  var p=(ad&&ad.ckBlindPool);
+  var src=ad||((typeof ld==='function')?ld():null); // ad 尚未加载时退回本地缓存，避免误用默认池
+  var p=src&&src.ckBlindPool;
   if(p&&p.length)return p;
   return [{n:'+5 分',p:5},{n:'+10 分',p:10},{n:'+20 分',p:20}];
 }
@@ -366,10 +367,37 @@ function ckKidHasPendingAward(){ /* 孩子端：本机还有"自己抽中的盲�
   }
   return false;
 }
-function ckBlindboxOpen(){ // 抽盲盒：家长端直接写账本；孩子端当场写账本并上云（_blind 仅作兜底标记）
+var ckBlindBusy=false;
+function ckBlindboxOpen(){ // 抽盲盒：家长端直接写账本；孩子端先拉最新账本配置（奖池）再当场入账并上云
   if(!sessionRole||!currentUser){toast('请先登录','err');return}
+  if(ckBlindBusy)return;
   if(!ckLastWeekFull()){toast('上周未全勤，暂无盲盒','err');return}
   if(ckBlindIsThisWeek()){toast('本周盲盒已抽过','err');return}
+  if(sessionRole==='kid'){
+    if(!getSyncToken()){ /* 无同步令牌：结果上不了云 → 明确阻止，绝不假成功 */
+      toast('本设备未配置同步令牌，抽盲盒结果无法同步给家长','err');
+      ckTokOpen();
+      return;
+    }
+    /* 关键：家长端配置的盲盒奖池在账本 ckBlindPool 里，孩子端必须抽之前先拉一次最新账本。
+       之前直接读本机 ad（首屏还没拉回来时 ad=null 甚至直接落到默认 5/10/20），
+       家长改了奖池孩子仍抽到默认选项与描述语。 */
+    ckBlindBusy=true;
+    return syncPull(currentUser).then(function(data){
+      ckBlindBusy=false;
+      if(data){
+        /* 云端/本机缓存暂无奖池而内存里已有（如同一设备刚从家长端切来）→ 保留内存奖池 */
+        if(!(data.ckBlindPool&&data.ckBlindPool.length)&&ad&&ad.ckBlindPool&&ad.ckBlindPool.length)data.ckBlindPool=ad.ckBlindPool;
+        ad=data;
+      }
+      if(!ckLastWeekFull()){toast('上周未全勤，暂无盲盒','err');return}
+      if(ckBlindIsThisWeek()){toast('本周盲盒已抽过','err');ckShow();return}
+      ckBlindboxDraw();
+    }).catch(function(){ckBlindBusy=false;toast('网络异常，请稍后重试','err')});
+  }
+  ckBlindboxDraw();
+}
+function ckBlindboxDraw(){ // 按当前 ad 里的奖池随机抽取并落账（家长/孩子共用）
   var w=ckWeekTag();
   var pool=ckBlindPool(),pick=pool[Math.floor(Math.random()*pool.length)];
   var pts=parseInt(pick.p,10)||0;
@@ -379,11 +407,7 @@ function ckBlindboxOpen(){ // 抽盲盒：家长端直接写账本；孩子端�
   if(sessionRole==='kid'){
     /* 孩子端抽中后【当场入账】：写打卡桶 _blind（兼容旧版/兜底）+ 直接写账本流水并上云。
        之前只写 _blind、等家长端打开才兑现 → 家长端一打开就是 +分，孩子端还是旧分数，双端必然差这几分。 */
-    if(!getSyncToken()){ /* 无同步令牌：结果上不了云 → 明确阻止，绝不假成功 */
-      toast('本设备未配置同步令牌，抽盲盒结果无法同步给家长','err');
-      ckTokOpen();
-      return;
-    }
+    if(!getSyncToken()){toast('本设备未配置同步令牌，抽盲盒结果无法同步给家长','err');ckTokOpen();return}
     var b=ckBucket();
     b._blind={week:w,name:nm,pts:pts,at:now};
     ckSaveBucket(b);
