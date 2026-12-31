@@ -887,10 +887,10 @@ function renderReport(){
   if(reportRange==='custom'&&reportCustom.end){var pe=new Date(reportCustom.end+'T00:00:00');if(!isNaN(pe))endD=pe}
   var startStr=f(startD),endStr=f(endD);
   if(startStr>endStr){var tmpS=startStr;startStr=endStr;endStr=tmpS} // 兜底倒挂
-  // 净分序列：跨度>62天按月聚合（本年/长自定义），否则逐日
+  // 加分 / 扣分分组序列：跨度>62天按月聚合（本年/长自定义），否则逐日
   var spanDays=Math.round((new Date(endStr+'T00:00:00')-new Date(startStr+'T00:00:00'))/86400000)+1;
   var byMonth=spanDays>62;
-  var dl2=[],netBy={},guard=0;
+  var dl2=[],upBy={},downAbsBy={},guard=0;
   (function(){var d=new Date(startStr+'T00:00:00');
     while(guard++<400){
       var key=byMonth?(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')):f(d);
@@ -900,11 +900,16 @@ function renderReport(){
       if(byMonth)d.setMonth(d.getMonth()+1);else d.setDate(d.getDate()+1);
     }
   })();
-  for(i=0;i<dl2.length;i++)netBy[dl2[i]]=0;
+  for(i=0;i<dl2.length;i++){upBy[dl2[i]]=0;downAbsBy[dl2[i]]=0}
   var keyOf=byMonth?function(ds){return ds.slice(0,7)}:function(ds){return ds}; // 月聚合：按 YYYY-MM 归入
-  // 净分序列始终按整段范围汇总（供柱状图使用）
+  // 柱状图序列始终按整段范围汇总：正分→加分柱，负分→扣分柱（取绝对值展示）
   var netRecs=ad.records.filter(function(r){return r.date>=startStr&&r.date<=endStr});
-  for(i=0;i<netRecs.length;i++){var rn=netRecs[i],kn=keyOf(rn.date);if(kn in netBy)netBy[kn]+=rn.score;}
+  for(i=0;i<netRecs.length;i++){
+    var rn=netRecs[i],kn=keyOf(rn.date);
+    if(!(kn in upBy))continue;
+    if(rn.score>0)upBy[kn]+=rn.score;
+    else if(rn.score<0)downAbsBy[kn]+=-rn.score;
+  }
   // 选中月份：下方所有统计区间收敛到该月（未选=整段）；明细弹窗按 rdStart/rdEnd 过滤
   if(!byMonth||(rdSelMonth&&dl2.indexOf(rdSelMonth)<0))rdSelMonth='';
   var selMonth=rdSelMonth,selLabel=selMonth?rdMonthLabel(selMonth):'';
@@ -932,18 +937,23 @@ function renderReport(){
       var c1=r0.category||'其他';downBy[c1]=(downBy[c1]||0)+r0.score;
     }
   }
-  // —— 柱状趋势图（逐日或按月）——
+  // —— 柱状趋势图（逐日或按月）：每个统计格内 加分柱（绿）+ 扣分柱（红）分开展示，柱顶标注数值 ——
   var maxAbs=1;
-  for(i=0;i<dl2.length;i++)maxAbs=Math.max(maxAbs,Math.abs(netBy[dl2[i]]));
-  var chart='<div class="rp-chart">';
+  for(i=0;i<dl2.length;i++)maxAbs=Math.max(maxAbs,upBy[dl2[i]],downAbsBy[dl2[i]]);
+  var minW=dl2.length>7?Math.round(dl2.length*(byMonth?34:40)):0; // 列多时横向滚动，保证双柱和数值看得清
+  var chart='<div class="rp-scroll"><div class="rp-inner"'+(minW?' style="min-width:'+minW+'px"':'')+'><div class="rp-chart">';
   for(i=0;i<dl2.length;i++){
-    var v=netBy[dl2[i]];
-    var hh=Math.max(3,Math.round(Math.abs(v)/maxAbs*100));
-    var cls=v>0?' u':(v<0?' d':'');
-    var bg=v===0?';background:var(--line)':'';
+    var u=upBy[dl2[i]]||0,dv=downAbsBy[dl2[i]]||0;
+    var hu=u>0?Math.max(3,Math.round(u/maxAbs*100)):0;
+    var hd=dv>0?Math.max(3,Math.round(dv/maxAbs*100)):0;
     var isSel=byMonth&&selMonth===dl2[i];
     var tap=byMonth?' onclick="rdPickMonth(\''+dl2[i]+'\')"':' onclick="openRdDay(\''+dl2[i]+'\')"'; // 月聚合柱：点击选中/取消该月统计
-    chart+='<div class="rp-col'+(isSel?' sel':'')+'"'+tap+' title="'+dl2[i]+' · '+(v>0?'+':'')+v+' 分'+(byMonth?'（点击查看该月统计）':'')+'"><i class="rp-bar'+cls+'" style="height:'+hh+'%'+bg+'"></i></div>';
+    var tip=dl2[i]+' · 加分 +'+u+' / 扣分 -'+dv+(byMonth?'（点击查看该月统计）':'');
+    chart+='<div class="rp-col'+(isSel?' sel':'')+'"'+tap+' title="'+tip+'">'
+      +'<div class="rp-bars">'
+      +'<div class="rp-b"><i class="rp-bar u'+(u?'':' z')+'" style="height:'+hu+'%"><span class="rp-bv'+(u?'':' z')+'">'+(u?'+'+u:'0')+'</span></i></div>'
+      +'<div class="rp-b"><i class="rp-bar d'+(dv?'':' z')+'" style="height:'+hd+'%"><span class="rp-bv'+(dv?'':' z')+'">'+(dv?'-'+dv:'0')+'</span></i></div>'
+      +'</div></div>';
   }
   chart+='</div><div class="rp-x">';
   var step=(reportRange==='week'||byMonth)?1:Math.max(1,Math.ceil(dl2.length/8));
@@ -952,7 +962,7 @@ function renderReport(){
     var lab=byMonth?(parseInt(dl2[i].slice(5),10)+'月'):parseInt(dl2[i].split('-')[2],10);
     chart+='<span class="rp-xl'+(byMonth&&selMonth===dl2[i]?' sel':'')+'">'+(show?lab:'')+'</span>';
   }
-  chart+='</div>';
+  chart+='</div></div></div>';
   // —— 加分构成条：手动分类 + 答题奖励 + 打卡奖励 ——
   var catsArr=[];
   for(var k in catBy)catsArr.push({n:k,p:catBy[k],c:catColor(k),sys:''});
@@ -997,9 +1007,9 @@ function renderReport(){
   for(i=0;i<exs.length;i++)exCost+=exs[i].cost||0;
   body.innerHTML=
     (sessionRole==='kid'?kidAchieveCard():'')
-    +'<div class="sec" style="margin-top:16px"><div class="sec-h"><div class="st-t">'+(byMonth?'每月净积分':'每日净积分')+' · '+startStr.replace(/-/g,'/')+' ~ '+endStr.replace(/-/g,'/')+'</div></div>'
+    +'<div class="sec" style="margin-top:16px"><div class="sec-h"><div class="st-t">'+(byMonth?'每月加分 / 扣分':'每日加分 / 扣分')+' · '+startStr.replace(/-/g,'/')+' ~ '+endStr.replace(/-/g,'/')+'</div></div>'
     +chart
-    +'<div class="rp-lg"><span class="rp-li"><i class="rp-bar u" style="width:10px;height:10px"></i>净加分</span><span class="rp-li"><i class="rp-bar d" style="width:10px;height:10px"></i>净扣分</span>'
+    +'<div class="rp-lg"><span class="rp-li"><i class="rp-bar u" style="width:10px;height:10px"></i>加分</span><span class="rp-li"><i class="rp-bar d" style="width:10px;height:10px"></i>扣分</span>'
     +(byMonth?'<span class="rp-monthtip'+(selMonth?' on':'')+'">'+(selMonth?('已选 '+selLabel+' · 再点该月取消'):'点击月份柱查看该月统计')+'</span>':'')
     +'</div></div>'
     +'<div class="sec"><div class="sec-h"><div class="st-t">加分构成'+(selLabel?' · '+selLabel:'')+'</div></div><div class="rp-cats">'+catHtml+'</div></div>'

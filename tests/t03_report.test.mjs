@@ -105,8 +105,10 @@ test('报告：本年柱状图月份可点选，下方统计与明细弹窗联�
   assert.ok(body.includes('已选 ' + label), '提示当前选中月份');
   assert.ok(body.includes('加分构成 · ' + label), '加分构成标题标注月份');
   assert.ok(body.includes('扣分构成 · ' + label), '扣分构成标题标注月份');
-  assert.ok(body.includes('+61') && !body.includes('+8'), '加分构成只含选中月份（仅 61，不含本月 8）');
-  assert.ok(body.includes('-33') && !body.includes('-3<'), '扣分构成只含选中月份');
+  const upSec = body.slice(body.indexOf('加分构成'), body.indexOf('扣分构成'));
+  const downSec = body.slice(body.indexOf('扣分构成'), body.indexOf('刷题与打卡'));
+  assert.ok(upSec.includes('+61') && !upSec.includes('+8'), '加分构成只含选中月份（仅 61，不含本月 8）');
+  assert.ok(downSec.includes('-33') && !downSec.includes('-3<'), '扣分构成只含选中月份');
   assert.ok(body.includes('当月答对') && body.includes('当月答题积分'), '刷题卡片切换为当月口径');
   assert.ok(body.includes('<div class="sv num">7</div>'), '当月答题积分为 7');
   assert.ok(!body.includes('<div class="sv num">9</div>'), '不把两月答题积分相加');
@@ -140,4 +142,61 @@ test('报告：切换范围时清除已选月份，周/月视图柱状图仍点�
   assert.ok(!body.includes('已选 '), '切换范围后清除月份选择');
   assert.ok(!body.includes('rdPickMonth'), '非按月视图不出现月份选择');
   assert.ok(body.includes('openRdDay('), '逐日柱仍打开单日明细');
+});
+
+test('报告柱状图：每个统计格加分/扣分分成两根立柱，并标注数值', async () => {
+  const w = await loadIndex();
+  w.currentUser = PHONE;
+  w.sessionRole = 'parent';
+  w.ad = mkAd();
+  w.ad.records.push(rec(w, { id: 'u8', date: w.today(), score: 8, category: '阅读', name: '今日加分' }));
+  w.ad.records.push(rec(w, { id: 'd3', date: w.today(), score: -3, category: '拖拉', name: '今日扣分' }));
+  w.setReportRange('week');
+  const body = w.document.getElementById('reportBody');
+  assert.ok(body.innerHTML.includes('每日加分 / 扣分'), '标题体现加分/扣分分开');
+  assert.ok(body.innerHTML.includes('每月加分 / 扣分') === false, '周视图不显示每月标题');
+
+  const cols = [...body.querySelectorAll('.rp-chart .rp-col')];
+  assert.equal(cols.length, 7, '本周 7 天 = 7 个统计列');
+  for (const c of cols) {
+    assert.equal(c.querySelectorAll('.rp-bars .rp-b').length, 2, '每列必须两根立柱（加分 + 扣分）');
+    assert.equal(c.querySelectorAll('.rp-bar').length, 2, '每列两个柱子元素');
+  }
+  const todayCol = cols[cols.length - 1];
+  const bars = [...todayCol.querySelectorAll('.rp-bar')];
+  assert.ok(bars[0].classList.contains('u') && bars[1].classList.contains('d'), '左绿=加分，右红=扣分');
+  assert.equal(bars[0].querySelector('.rp-bv').textContent, '+8', '加分柱标注 +8');
+  assert.equal(bars[1].querySelector('.rp-bv').textContent, '-3', '扣分柱标注 -3');
+  assert.ok(bars[0].getAttribute('style').includes('height:100%'), '加分柱按全局最大绝对值 8 撑满');
+  assert.ok(bars[1].getAttribute('style').includes('height:38%'), '扣分柱 3/8 ≈ 38%');
+  assert.ok(todayCol.getAttribute('title').includes('加分 +8') && todayCol.getAttribute('title').includes('扣分 -3'), '悬浮提示同时含加分与扣分');
+
+  const first = cols[0];
+  const firstVals = [...first.querySelectorAll('.rp-bv')].map((x) => x.textContent);
+  assert.deepEqual(firstVals, ['0', '0'], '无记录日两根柱都标 0');
+  const legend = body.querySelector('.rp-lg').textContent;
+  assert.ok(legend.includes('加分') && legend.includes('扣分'), '图例标注加分/扣分');
+
+  /* 竖向柱高按全局最大值归一，不会因为某天只有扣分就撑满 */
+  const w2 = await loadIndex();
+  w2.currentUser = PHONE;
+  w2.sessionRole = 'parent';
+  w2.ad = mkAd();
+  const dPrev = w2.ckAddDays(w2.today(), -1);
+  w2.ad.records.push(rec(w2, { id: 'p10', date: dPrev, score: 10, category: '阅读', name: '昨日加分' }));
+  w2.ad.records.push(rec(w2, { id: 'p4', date: w2.today(), score: -4, category: '拖拉', name: '今日扣分' }));
+  w2.setReportRange('week');
+  const c2 = [...w2.document.querySelectorAll('#reportBody .rp-chart .rp-col')];
+  const prevBars = [...c2[c2.length - 2].querySelectorAll('.rp-bar')];
+  assert.equal(prevBars[0].querySelector('.rp-bv').textContent, '+10');
+  assert.equal(prevBars[1].querySelector('.rp-bv').textContent, '0');
+  assert.ok(prevBars[0].getAttribute('style').includes('height:100%'), '10 分为全图最高柱');
+  const todayBars = [...c2[c2.length - 1].querySelectorAll('.rp-bar')];
+  assert.ok(todayBars[1].getAttribute('style').includes('height:40%'), '扣分 4/10 = 40%');
+
+  /* 月份视图标题与横向滚动容器 */
+  w.setReportRange('month');
+  const mb = w.document.getElementById('reportBody');
+  assert.ok(mb.innerHTML.includes('每日加分 / 扣分'), '本月逐日视图同样使用加分/扣分标题');
+  assert.ok(mb.querySelector('.rp-scroll .rp-inner'), '图表外层有横向滚动容器');
 });
