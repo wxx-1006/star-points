@@ -499,9 +499,11 @@ body.kid-mode{padding-bottom:72px}
 .rp-chart{display:flex;align-items:stretch;gap:2px;height:150px;background:var(--card);border:var(--bd);border-radius:var(--r-m);padding:20px 12px 6px}
 .rp-col{flex:1 1 0;min-width:0;height:100%;display:flex;align-items:stretch;cursor:pointer}
 .rp-col:active .rp-bar{opacity:.75}
-.rp-col.sel{background:var(--primary-l);border-radius:6px;box-shadow:inset 0 0 0 1px var(--primary-mid)}
-.rp-bars{flex:1;min-width:0;display:flex;align-items:flex-end;gap:2px}
-.rp-b{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end}
+.rp-col.sel{background:var(--primary-l);border-radius:6px;outline:2px solid var(--primary-mid);outline-offset:-1px}
+.rp-bars{flex:1;min-width:0;display:flex;align-items:flex-end;gap:3px}
+.rp-b{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;border-radius:6px 6px 0 0}
+.rp-b.bu{background:var(--green-l)} /* 加分柱淡绿底 */
+.rp-b.bd{background:var(--red-l)}  /* 扣分柱淡红底 */
 .rp-row{cursor:pointer}
 .rp-row:active{opacity:.75}
 .rp-tap{cursor:pointer}

@@ -951,8 +951,8 @@ function renderReport(){
     var tip=dl2[i]+' · 加分 +'+u+' / 扣分 -'+dv+(byMonth?'（点击查看该月统计）':'');
     chart+='<div class="rp-col'+(isSel?' sel':'')+'"'+tap+' title="'+tip+'">'
       +'<div class="rp-bars">'
-      +'<div class="rp-b"><i class="rp-bar u'+(u?'':' z')+'" style="height:'+hu+'%"><span class="rp-bv'+(u?'':' z')+'">'+(u?'+'+u:'0')+'</span></i></div>'
-      +'<div class="rp-b"><i class="rp-bar d'+(dv?'':' z')+'" style="height:'+hd+'%"><span class="rp-bv'+(dv?'':' z')+'">'+(dv?'-'+dv:'0')+'</span></i></div>'
+      +'<div class="rp-b bu"><i class="rp-bar u'+(u?'':' z')+'" style="height:'+hu+'%"><span class="rp-bv'+(u?'':' z')+'">'+(u?'+'+u:'0')+'</span></i></div>'
+      +'<div class="rp-b bd"><i class="rp-bar d'+(dv?'':' z')+'" style="height:'+hd+'%"><span class="rp-bv'+(dv?'':' z')+'">'+(dv?'-'+dv:'0')+'</span></i></div>'
       +'</div></div>';
   }
   chart+='</div><div class="rp-x">';

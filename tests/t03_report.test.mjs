@@ -1,6 +1,7 @@
 /* 报告页：加分构成合并 / 区间过滤 / 明细弹窗 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { loadIndex, mkAd, rec } from './lib.mjs';
 
 const PHONE = '13800000000';
@@ -161,6 +162,7 @@ test('报告柱状图：每个统计格加分/扣分分成两根立柱，并标�
   for (const c of cols) {
     assert.equal(c.querySelectorAll('.rp-bars .rp-b').length, 2, '每列必须两根立柱（加分 + 扣分）');
     assert.equal(c.querySelectorAll('.rp-bar').length, 2, '每列两个柱子元素');
+    assert.ok(c.querySelector('.rp-b.bu') && c.querySelector('.rp-b.bd'), '两根立柱各有独立淡色背景底（加分淡绿 / 扣分淡红）');
   }
   const todayCol = cols[cols.length - 1];
   const bars = [...todayCol.querySelectorAll('.rp-bar')];
@@ -199,4 +201,6 @@ test('报告柱状图：每个统计格加分/扣分分成两根立柱，并标�
   const mb = w.document.getElementById('reportBody');
   assert.ok(mb.innerHTML.includes('每日加分 / 扣分'), '本月逐日视图同样使用加分/扣分标题');
   assert.ok(mb.querySelector('.rp-scroll .rp-inner'), '图表外层有横向滚动容器');
+  const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.rp-b.bu{background:var(--green-l)}') && css.includes('.rp-b.bd{background:var(--red-l)}'), '双柱背景使用主题淡色（加分淡绿 / 扣分淡红）');
 });
