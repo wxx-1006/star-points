@@ -493,17 +493,17 @@ body.kid-mode{padding-bottom:72px}
 .excl-row .n{flex:1;min-width:0;font:var(--f-item);color:var(--ink);word-break:break-all}
 
 /* ===== 报告页：纯 CSS 图表（柱状趋势 + 分类占比条），无外部图表库 ===== */
-/* 报告柱状图：每个统计格内加分（绿）/扣分（红）双柱分开，柱顶标注数值；列多时横向滚动 */
+/* 报告柱状图：每个统计格内加分（绿）/扣分（红）双柱分开，柱顶标注数值；相邻统计格用两种淡色背景交替区分 */
 .rp-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .rp-inner{width:100%}
-.rp-chart{display:flex;align-items:stretch;gap:2px;height:150px;background:var(--card);border:var(--bd);border-radius:var(--r-m);padding:20px 12px 6px}
-.rp-col{flex:1 1 0;min-width:0;height:100%;display:flex;align-items:stretch;cursor:pointer}
+.rp-chart{display:flex;align-items:stretch;gap:4px;height:160px;background:var(--card);border:var(--bd);border-radius:var(--r-m);padding:8px 12px 6px}
+.rp-col{flex:1 1 0;min-width:0;height:100%;display:flex;align-items:stretch;cursor:pointer;border-radius:6px;padding:16px 3px 2px}
+.rp-chart .rp-col:nth-child(odd){background:var(--primary-l)}  /* 奇数日/月：淡蓝底 */
+.rp-chart .rp-col:nth-child(even){background:var(--warn-l)}    /* 偶数日/月：淡黄底 */
 .rp-col:active .rp-bar{opacity:.75}
-.rp-col.sel{background:var(--primary-l);border-radius:6px;outline:2px solid var(--primary-mid);outline-offset:-1px}
+.rp-col.sel{outline:2px solid var(--primary);outline-offset:-1px}
 .rp-bars{flex:1;min-width:0;display:flex;align-items:flex-end;gap:3px}
-.rp-b{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;border-radius:6px 6px 0 0}
-.rp-b.bu{background:var(--green-l)} /* 加分柱淡绿底 */
-.rp-b.bd{background:var(--red-l)}  /* 扣分柱淡红底 */
+.rp-b{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end}
 .rp-row{cursor:pointer}
 .rp-row:active{opacity:.75}
 .rp-tap{cursor:pointer}
@@ -515,7 +515,7 @@ body.kid-mode{padding-bottom:72px}
 .rp-bv{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:2px;font:600 9px/1.1 var(--ff);color:var(--grn-deep);white-space:nowrap;font-variant-numeric:tabular-nums}
 .rp-bar.d .rp-bv{color:var(--red-deep)}
 .rp-bar.z .rp-bv{color:var(--ink3);font-weight:500}
-.rp-x{display:flex;gap:2px;padding:0 12px;margin-top:6px}
+.rp-x{display:flex;gap:4px;padding:0 12px;margin-top:6px}
 .rp-xl{flex:1 1 0;min-width:0;text-align:center;font:var(--f-mini);color:var(--ink3)}
 .rp-xl.sel{color:var(--primary-deep);font-weight:700}
 .rp-lg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:10px}

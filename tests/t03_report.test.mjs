@@ -123,7 +123,7 @@ test('报告：本年柱状图月份可点选，下方统计与明细弹窗联�
   w.openRdQuiz();
   modal = w.document.getElementById('mRdBody').innerHTML;
   assert.ok(w.document.getElementById('mRdTitle').textContent.includes('答题积分明细 · ' + label), '答题明细标题标注月份');
-  assert.ok(modal.includes('7') && !modal.includes('2</'), '答题明细只含选中月份记录');
+  assert.ok(modal.includes('>+7</div>') && !modal.includes('>+2</div>'), '答题明细只含选中月份记录');
 
   /* 再点同月取消，恢复整年 */
   w.rdPickMonth(prevYm);
@@ -162,7 +162,6 @@ test('报告柱状图：每个统计格加分/扣分分成两根立柱，并标�
   for (const c of cols) {
     assert.equal(c.querySelectorAll('.rp-bars .rp-b').length, 2, '每列必须两根立柱（加分 + 扣分）');
     assert.equal(c.querySelectorAll('.rp-bar').length, 2, '每列两个柱子元素');
-    assert.ok(c.querySelector('.rp-b.bu') && c.querySelector('.rp-b.bd'), '两根立柱各有独立淡色背景底（加分淡绿 / 扣分淡红）');
   }
   const todayCol = cols[cols.length - 1];
   const bars = [...todayCol.querySelectorAll('.rp-bar')];
@@ -196,11 +195,29 @@ test('报告柱状图：每个统计格加分/扣分分成两根立柱，并标�
   const todayBars = [...c2[c2.length - 1].querySelectorAll('.rp-bar')];
   assert.ok(todayBars[1].getAttribute('style').includes('height:40%'), '扣分 4/10 = 40%');
 
-  /* 月份视图标题与横向滚动容器 */
+  /* 本月逐日：横坐标每天的日期都要展示出来（不再抽样省略），并保留横向滚动 */
   w.setReportRange('month');
   const mb = w.document.getElementById('reportBody');
   assert.ok(mb.innerHTML.includes('每日加分 / 扣分'), '本月逐日视图同样使用加分/扣分标题');
   assert.ok(mb.querySelector('.rp-scroll .rp-inner'), '图表外层有横向滚动容器');
+  const dayN = parseInt(w.today().slice(8), 10);
+  const monthCols = [...mb.querySelectorAll('.rp-chart .rp-col')];
+  assert.equal(monthCols.length, dayN, '本月统计列 = 本月 1 号到今天的天数');
+  const monthXl = [...mb.querySelectorAll('.rp-x .rp-xl')];
+  assert.equal(monthXl.length, dayN, '横坐标每天一个刻度');
+  assert.deepEqual(monthXl.map((x) => x.textContent), Array.from({ length: dayN }, (_, i) => String(i + 1)), '横坐标完整展示 1…今天的每个日期数字');
+  assert.ok(monthCols.every((c) => c.querySelectorAll('.rp-b').length === 2), '每天都有加分/扣分双柱');
+
+  /* 本年按月：12 个月立柱完整展示、月份刻度完整，相邻月背景交替区分 */
+  w.setReportRange('year');
+  const yb = w.document.getElementById('reportBody');
+  assert.ok(yb.innerHTML.includes('每月加分 / 扣分'), '本年视图标题为每月加分 / 扣分');
+  assert.equal(yb.querySelectorAll('.rp-chart .rp-col').length, 12, '本年 12 个月 12 个统计列');
+  const yearXl = [...yb.querySelectorAll('.rp-x .rp-xl')].map((x) => x.textContent);
+  assert.deepEqual(yearXl, ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'], '月份刻度 1月~12月 全部展示');
+
   const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  assert.ok(css.includes('.rp-b.bu{background:var(--green-l)}') && css.includes('.rp-b.bd{background:var(--red-l)}'), '双柱背景使用主题淡色（加分淡绿 / 扣分淡红）');
+  assert.ok(css.includes('.rp-chart .rp-col:nth-child(odd){background:var(--primary-l)}'), '相邻统计格奇数位为淡蓝底');
+  assert.ok(css.includes('.rp-chart .rp-col:nth-child(even){background:var(--warn-l)}'), '相邻统计格偶数位为淡黄底');
+  assert.ok(!css.includes('.rp-b.bu{') && !css.includes('.rp-b.bd{'), '不再给单根立柱各自加底（改为按统计格交替背景）');
 });

@@ -940,7 +940,7 @@ function renderReport(){
   // —— 柱状趋势图（逐日或按月）：每个统计格内 加分柱（绿）+ 扣分柱（红）分开展示，柱顶标注数值 ——
   var maxAbs=1;
   for(i=0;i<dl2.length;i++)maxAbs=Math.max(maxAbs,upBy[dl2[i]],downAbsBy[dl2[i]]);
-  var minW=dl2.length>7?Math.round(dl2.length*(byMonth?34:40)):0; // 列多时横向滚动，保证双柱和数值看得清
+  var minW=dl2.length>7?Math.round(dl2.length*(byMonth?36:44)):0; // 列多时横向滚动，保证双柱、数值和每天日期都看得清
   var chart='<div class="rp-scroll"><div class="rp-inner"'+(minW?' style="min-width:'+minW+'px"':'')+'><div class="rp-chart">';
   for(i=0;i<dl2.length;i++){
     var u=upBy[dl2[i]]||0,dv=downAbsBy[dl2[i]]||0;
@@ -951,16 +951,14 @@ function renderReport(){
     var tip=dl2[i]+' · 加分 +'+u+' / 扣分 -'+dv+(byMonth?'（点击查看该月统计）':'');
     chart+='<div class="rp-col'+(isSel?' sel':'')+'"'+tap+' title="'+tip+'">'
       +'<div class="rp-bars">'
-      +'<div class="rp-b bu"><i class="rp-bar u'+(u?'':' z')+'" style="height:'+hu+'%"><span class="rp-bv'+(u?'':' z')+'">'+(u?'+'+u:'0')+'</span></i></div>'
-      +'<div class="rp-b bd"><i class="rp-bar d'+(dv?'':' z')+'" style="height:'+hd+'%"><span class="rp-bv'+(dv?'':' z')+'">'+(dv?'-'+dv:'0')+'</span></i></div>'
+      +'<div class="rp-b"><i class="rp-bar u'+(u?'':' z')+'" style="height:'+hu+'%"><span class="rp-bv'+(u?'':' z')+'">'+(u?'+'+u:'0')+'</span></i></div>'
+      +'<div class="rp-b"><i class="rp-bar d'+(dv?'':' z')+'" style="height:'+hd+'%"><span class="rp-bv'+(dv?'':' z')+'">'+(dv?'-'+dv:'0')+'</span></i></div>'
       +'</div></div>';
   }
   chart+='</div><div class="rp-x">';
-  var step=(reportRange==='week'||byMonth)?1:Math.max(1,Math.ceil(dl2.length/8));
-  for(i=0;i<dl2.length;i++){
-    var show=(reportRange==='week')||byMonth||(i%step===0)||(i===dl2.length-1);
+  for(i=0;i<dl2.length;i++){ // 横坐标每天/每月都完整展示，不再抽样省略
     var lab=byMonth?(parseInt(dl2[i].slice(5),10)+'月'):parseInt(dl2[i].split('-')[2],10);
-    chart+='<span class="rp-xl'+(byMonth&&selMonth===dl2[i]?' sel':'')+'">'+(show?lab:'')+'</span>';
+    chart+='<span class="rp-xl'+(byMonth&&selMonth===dl2[i]?' sel':'')+'">'+lab+'</span>';
   }
   chart+='</div></div></div>';
   // —— 加分构成条：手动分类 + 答题奖励 + 打卡奖励 ——
