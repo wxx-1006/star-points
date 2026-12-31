@@ -813,8 +813,16 @@ var rdSelMonth=''; // 本年（或跨>62天的自定义区间）按月柱状图�
 function rdEndDate(){return rdEnd||today()}
 function rdMonthLabel(ym){return parseInt(ym.slice(0,4),10)+'年'+parseInt(ym.slice(5),10)+'月'}
 function rdPickMonth(m){ // 点击月份柱：选中该月 / 再点同月取消；下方构成、刷题打卡、兑换与明细弹窗都按该月过滤
+  /* 重渲染会换掉 .rp-scroll 节点导致横向滚动位置归零（滑到后面月份点选后自动弹回最左）。
+     点选只是切换下方统计口径，图表本身不变：记住并恢复横向滚动位置。 */
+  var sc=document.querySelector('#p-report .rp-scroll');
+  var sl=sc?sc.scrollLeft:0;
   rdSelMonth=(m&&rdSelMonth!==m)?m:'';
   renderReport();
+  if(sl){
+    var sc2=document.querySelector('#p-report .rp-scroll');
+    if(sc2)sc2.scrollLeft=sl;
+  }
 }
 function setReportRange(r){ // custom 打开区间选择弹窗，确认后再渲染；其余直接切换渲染
   if(r!=='week'&&r!=='month'&&r!=='year'&&r!=='custom')r='week';

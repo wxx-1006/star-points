@@ -221,3 +221,28 @@ test('报告柱状图：每个统计格加分/扣分分成两根立柱，并标�
   assert.ok(css.includes('.rp-chart .rp-col:nth-child(even){background:var(--warn-l)}'), '相邻统计格偶数位为淡黄底');
   assert.ok(!css.includes('.rp-b.bu{') && !css.includes('.rp-b.bd{'), '不再给单根立柱各自加底（改为按统计格交替背景）');
 });
+
+test('报告：本年视图滑到后面月份点选某月后，图表横向滚动位置不回到最左', async () => {
+  const w = await loadIndex();
+  w.currentUser = PHONE;
+  w.sessionRole = 'parent';
+  w.ad = mkAd();
+  w.setReportRange('year');
+  const sc = w.document.querySelector('#reportBody .rp-scroll');
+  assert.ok(sc, '本年视图有横向滚动容器');
+  sc.scrollLeft = 180; // 模拟用户已滑到后面的月份
+  const target = w.today().slice(0, 7);
+  w.rdPickMonth(target);
+  const sc2 = w.document.querySelector('#reportBody .rp-scroll');
+  assert.notEqual(sc2, sc, '重渲染后是新的滚动容器节点');
+  assert.equal(sc2.scrollLeft, 180, '点选月份后保持原来的横向滚动位置，不自动弹回最左');
+  assert.ok(w.document.getElementById('reportBody').innerHTML.includes('已选 '), '月份已选中');
+
+  /* 再点同月取消，同样不弹回最左 */
+  w.rdPickMonth(target);
+  assert.equal(w.document.querySelector('#reportBody .rp-scroll').scrollLeft, 180, '取消选中同样保持滚动位置');
+
+  /* 主动切换区间（如本年→本周）时新视图从头开始展示，允许回到最左 */
+  w.setReportRange('week');
+  assert.equal(w.document.querySelector('#reportBody .rp-scroll').scrollLeft, 0, '切换区间后从头展示');
+});
